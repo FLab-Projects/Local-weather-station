@@ -188,7 +188,10 @@ tap_action:            # optional: what a tap, hold or double tap does
 The sky follows the weather and the time of day: sun glow, drifting clouds,
 rain and downpours, sleet, snow, rolling fog, lightning flashes, twinkling
 stars. Raindrops burst against the top edges of the glass panels, and snow
-slowly piles up on them in soft caps that melt once the snow stops.
+slowly piles up on them in soft caps that melt once the snow stops. The
+clouds also follow the chance of precipitation for the next hours: rain on
+the way brings more of them, and greyer; a dry outlook thins them out —
+in the card, the Weather app and the badge alike.
 
 <p align="center">
   <img src="images/weather-gallery-en.webp" alt="The card in six kinds of weather: sunny, clear night, rain, thunderstorm, snow and fog" width="900">

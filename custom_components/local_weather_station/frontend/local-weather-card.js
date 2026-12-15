@@ -208,8 +208,42 @@ function skyFor(condition) {
 }
 
 // What the animated sky shows for a condition.
-function sceneFor(condition, night) {
-  const s = { clouds: 0, dark: false, rain: 0, snow: 0, fog: false, flash: false, sun: false, stars: false };
+// The chance of precipitation each condition "usually" comes with. A higher
+// chance than that brings more (and greyer) clouds, a lower one thins them out.
+const EXPECTED_PRECIP = {
+  sunny: 0, "clear-night": 0, partlycloudy: 0.1, windy: 0.1, "windy-variant": 0.15, cloudy: 0.25, fog: 0.1,
+  rainy: 0.7, pouring: 0.85, hail: 0.8, lightning: 0.5, "lightning-rainy": 0.75, snowy: 0.6, "snowy-rainy": 0.65,
+};
+
+// Chance of precipitation in the next hours, 0…1, or null when unknown.
+function nearPrecip(attributes, forecast) {
+  const hourly = (forecast?.hourly || [])
+    .slice(0, 3)
+    .map((f) => f.precipitation_probability)
+    .filter((v) => typeof v === "number" && Number.isFinite(v));
+  if (hourly.length) return Math.max(...hourly) / 100;
+  const chance = attributes?.precipitation_chance;
+  if (typeof chance === "number" && Number.isFinite(chance)) return chance / 100;
+  const today = forecast?.daily?.[0]?.precipitation_probability;
+  if (typeof today === "number" && Number.isFinite(today)) return today / 100;
+  return null;
+}
+
+function sceneFor(condition, night, precip = null) {
+  const s = { clouds: 0, dark: false, rain: 0, snow: 0, fog: false, flash: false, sun: false, stars: false, grey: 0 };
+  const scene = baseScene(condition, night, s);
+  if (typeof precip === "number") {
+    const expected = EXPECTED_PRECIP[condition] ?? 0.3;
+    const p = Math.min(1, Math.max(0, precip));
+    const min = scene.clouds > 0 ? 1 : 0;
+    scene.clouds = Math.min(9, Math.max(min, Math.round(scene.clouds + (p - expected) * 6)));
+    // rain on the way: the clouds turn grey before the sky does
+    if (!scene.dark) scene.grey = Math.round(Math.min(1, Math.max(0, (p - 0.3) / 0.6)) * 10) / 10;
+  }
+  return scene;
+}
+
+function baseScene(condition, night, s) {
   switch (condition) {
     case "sunny":
       s.sun = !night;
@@ -470,8 +504,9 @@ const STYLE = `
       radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,255,255,0)) 10% 60% / 45% 80% no-repeat,
       radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,255,255,0)) 40% 35% / 55% 100% no-repeat,
       radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,255,255,0)) 75% 60% / 50% 85% no-repeat;
-    animation: drift linear infinite; will-change: transform; transition: opacity 1.5s;
+    animation: drift linear infinite; will-change: transform; transition: opacity 1.5s, filter 2s;
   }
+  .cloud { filter: blur(10px) brightness(var(--cloud-light, 1)); }
   .dark .cloud { filter: blur(12px) brightness(.55); }
   .fog {
     left: -50%; width: 200%; height: 90px; opacity: 0; filter: blur(14px); transition: opacity 1.5s;
@@ -798,7 +833,8 @@ class LocalWeatherCard extends HTMLElement {
     this._build();
     const stateObj = this._hass.states[this._config.entity];
     const sun = this._hass.states["sun.sun"];
-    const key = [stateObj?.last_updated, stateObj?.state, sun?.state, this._forecast.hourly?.length, this._forecast.daily?.length, this._lang].join("|");
+    const precip = nearPrecip(stateObj?.attributes, this._forecast);
+    const key = [stateObj?.last_updated, stateObj?.state, sun?.state, this._forecast.hourly?.length, this._forecast.daily?.length, this._lang, precip].join("|");
     if (key === this._lastKey) return;
     this._lastKey = key;
 
@@ -808,7 +844,7 @@ class LocalWeatherCard extends HTMLElement {
     }
     const night = this._isNight();
     const condition = stateObj.state;
-    this._applySky(condition, night);
+    this._applySky(condition, night, precip);
     // keep the hourly strip where the user scrolled it across re-renders
     const scrolled = this._el.content.querySelector(".hours")?.scrollLeft || 0;
     this._el.content.innerHTML = this._renderContent(stateObj, night);
@@ -1032,14 +1068,53 @@ class LocalWeatherCard extends HTMLElement {
   }
 
   // -------------------------------------------------------------- animation
+  // Clouds: soft blobs drifting at different speeds and heights. When their
+  // number changes, the ones already in the sky keep drifting; new ones fade
+  // in and surplus ones fade out, so the sky never jumps.
+  _syncClouds(scene) {
+    const box = this._el.clouds;
+    box.style.setProperty("--cloud-light", String(1 - 0.32 * (scene.grey || 0)));
+    const width = this.clientWidth || 400;
+    const opacityFor = (i) => (scene.dark ? 0.85 : 0.55 + ((i * 13) % 30) / 100);
+    const live = [...box.children].filter((el) => !el.classList.contains("leaving"));
+    live.forEach((el) => {
+      const i = Number(el.dataset.i);
+      if (i < scene.clouds) el.style.opacity = String(opacityFor(i));
+      else {
+        el.classList.add("leaving");
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 1600);
+      }
+    });
+    const have = new Set(live.map((el) => Number(el.dataset.i)));
+    const fresh = [];
+    for (let i = 0; i < scene.clouds; i++) {
+      if (have.has(i)) continue;
+      const el = document.createElement("div");
+      const w = 180 + ((i * 97) % 160);
+      const top = -30 + ((i * 53) % 170);
+      const dur = 70 + ((i * 37) % 80);
+      const delay = -((i * 41) % dur);
+      el.className = "cloud";
+      el.dataset.i = String(i);
+      el.style.cssText = `width:${w}px;top:${top}px;--travel:${width + 120}px;animation-duration:${dur}s;animation-delay:${delay}s;opacity:0`;
+      box.appendChild(el);
+      fresh.push([el, opacityFor(i)]);
+    }
+    if (fresh.length) {
+      // let the browser see opacity 0 first, so the opacity transition runs
+      requestAnimationFrame(() => requestAnimationFrame(() => fresh.forEach(([el, o]) => (el.style.opacity = String(o)))));
+    }
+  }
+
   _animated() {
     return this._config?.animated !== false && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
-  _applySky(condition, night) {
+  _applySky(condition, night, precip = null) {
     const palette = SKIES[skyFor(condition)][night ? "night" : "day"];
     this._el.sky.style.background = `linear-gradient(180deg, ${palette[0]} 0%, ${palette[1]} 100%)`;
-    const scene = sceneFor(condition, night);
+    const scene = sceneFor(condition, night, precip);
     const sceneKey = JSON.stringify(scene);
     if (sceneKey === this._sceneKey) return;
     const firstScene = !this._scene;
@@ -1056,18 +1131,7 @@ class LocalWeatherCard extends HTMLElement {
     this._el.sky.classList.toggle("static", !this._animated());
     this._el.glow.classList.toggle("on", scene.sun);
 
-    // Clouds: soft blobs drifting at different speeds and heights.
-    const width = this.clientWidth || 400;
-    let clouds = "";
-    for (let i = 0; i < scene.clouds; i++) {
-      const w = 180 + ((i * 97) % 160);
-      const top = -30 + ((i * 53) % 170);
-      const dur = 70 + ((i * 37) % 80);
-      const delay = -((i * 41) % dur);
-      const opacity = scene.dark ? 0.85 : 0.55 + ((i * 13) % 30) / 100;
-      clouds += `<div class="cloud" style="width:${w}px;top:${top}px;--travel:${width + 120}px;animation-duration:${dur}s;animation-delay:${delay}s;opacity:${opacity}"></div>`;
-    }
-    this._el.clouds.innerHTML = clouds;
+    this._syncClouds(scene);
 
     let fogs = "";
     if (scene.fog) {
@@ -1530,9 +1594,14 @@ const BADGE_STYLE = `
   .glow { right: -14px; top: -22px; width: 56px; height: 56px; border-radius: 50%;
     background: radial-gradient(circle, rgba(255, 236, 170, .85), rgba(255, 214, 120, .25) 45%, rgba(255, 214, 120, 0) 70%);
     animation: b-pulse 6s ease-in-out infinite; }
-  .puff { top: -6px; height: 22px; border-radius: 12px; background: rgba(255, 255, 255, .55); filter: blur(5px);
+  /* a small cloud: a flat base with two round tops */
+  .puff { height: 9px; border-radius: 5px; background: rgba(255, 255, 255, var(--a, .7)); filter: blur(.5px) brightness(var(--cloud-light, 1));
     animation: b-drift linear infinite; }
-  .dark .puff { background: rgba(40, 48, 60, .55); }
+  .puff::before, .puff::after { content: ""; position: absolute; border-radius: 50%; background: inherit; }
+  .puff::before { width: 42%; aspect-ratio: 1; left: 12%; bottom: 3px; }
+  .puff::after { width: 54%; aspect-ratio: 1; left: 36%; bottom: 2px; }
+  .dark .puff { background: rgba(165, 176, 192, calc(var(--a, .5) * .8)); }
+  .light .puff { background: rgba(255, 255, 255, calc(var(--a, .5) * .75)); }
   .drop { top: -10px; width: 1.4px; height: 8px; border-radius: 1px; background: rgba(215, 233, 255, .75);
     transform: rotate(8deg); animation: b-fall linear infinite; }
   .flake { top: -6px; width: 3px; height: 3px; border-radius: 50%; background: rgba(255, 255, 255, .9);
@@ -1706,8 +1775,8 @@ class LocalWeatherBadge extends HTMLElement {
     }
   }
 
-  _fx(condition, night) {
-    const s = sceneFor(condition, night);
+  _fx(condition, night, precip) {
+    const s = sceneFor(condition, night, precip);
     const parts = [];
     if (s.sun) parts.push('<div class="glow"></div>');
     if (s.stars) {
@@ -1715,8 +1784,14 @@ class LocalWeatherBadge extends HTMLElement {
         parts.push(`<div class="star" style="left:${x}%;top:${y}px;animation-duration:${d}s;animation-delay:-${i * 0.7}s"></div>`),
       );
     }
-    for (let i = 0; i < Math.min(3, Math.ceil(s.clouds / 2)); i++) {
-      parts.push(`<div class="puff" style="width:${46 + i * 14}px;top:${-8 + i * 9}px;animation-duration:${22 + i * 9}s;animation-delay:-${i * 7}s"></div>`);
+    const puffs = Math.min(4, Math.round(s.clouds / 2.2));
+    for (let i = 0; i < puffs; i++) {
+      const w = 26 + ((i * 11) % 14);
+      // along the top and bottom edges, clear of the text in the middle
+      const top = [1, 30, 3, 31][i];
+      const dur = 26 + ((i * 9) % 17);
+      const alpha = 0.42 + ((i * 7) % 3) / 10;
+      parts.push(`<div class="puff" style="width:${w}px;top:${top}px;--a:${alpha};animation-duration:${dur}s;animation-delay:-${(i * 11) % dur}s"></div>`);
     }
     if (s.fog) {
       parts.push('<div class="band" style="top:8px;animation-duration:7s"></div><div class="band" style="top:20px;animation-duration:9s;animation-delay:-3s"></div>');
@@ -1730,7 +1805,7 @@ class LocalWeatherBadge extends HTMLElement {
       parts.push(`<div class="flake" style="left:${6 + ((i * 41) % 90)}%;animation-duration:${2.4 + (i % 3) * 0.5}s;animation-delay:-${(i * 0.53) % 2.4}s"></div>`);
     }
     if (s.flash) parts.push('<div class="flash"></div>');
-    return { html: parts.join(""), dark: s.dark || night };
+    return { html: parts.join(""), dark: s.dark || night, grey: s.grey };
   }
 
   _render() {
@@ -1759,11 +1834,15 @@ class LocalWeatherBadge extends HTMLElement {
     badge.classList.toggle("inert", !ACTION_KEYS.some((key) => hasAction(this._config, key)));
     badge.classList.toggle("light", !night && ["snow", "fog", "cloudy"].includes(skyFor(condition)));
 
-    const fxKey = `${condition}|${night}`;
+    const precip = nearPrecip(stateObj.attributes, this._forecast);
+    const scene = sceneFor(condition, night, precip);
+    const fxKey = `${condition}|${night}|${scene.clouds}|${scene.grey}`;
     if (fxKey !== this._fxKey) {
       this._fxKey = fxKey;
-      const fx = this._fx(condition, night);
-      this.shadowRoot.querySelector(".fx").innerHTML = fx.html;
+      const fx = this._fx(condition, night, precip);
+      const box = this.shadowRoot.querySelector(".fx");
+      box.innerHTML = fx.html;
+      box.style.setProperty("--cloud-light", String(1 - 0.32 * (fx.grey || 0)));
       badge.classList.toggle("dark", fx.dark);
     }
 

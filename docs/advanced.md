@@ -291,6 +291,18 @@ entity has those attributes — that is, with this integration. Texts follow
 your Home Assistant language (English or Russian), numbers and units your
 settings.
 
+**Clouds and the chance of precipitation.** Each condition has a usual
+chance of precipitation (sunny 0 %, partly cloudy 10 %, cloudy 25 %, rain
+70 %, downpour 85 %, snow 60 %…). The highest chance over the next 3 hours
+(from the hourly forecast; otherwise the entity's `precipitation_chance`
+or today's daily value) moves the cloud count away from the condition's
+own: ±6 clouds per 100 % of difference, 0–9 in the card, at least one when
+the condition has clouds at all. Above 30 % the clouds also darken, up to
+−32 % brightness at 90 %. Clouds already in the sky keep drifting when the
+count changes: new ones fade in, surplus ones fade out. The badge shows
+about one small cloud per two of the card's (up to 4), along its top and
+bottom edges so the text stays readable.
+
 **The sky.** Seven palettes (clear, partly cloudy, cloudy, rain, storm,
 snow, fog), each with a day and a night variant. Clouds, fog banks and the
 sun's glow are CSS layers the GPU moves; rain, snow and stars are drawn on

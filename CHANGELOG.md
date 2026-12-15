@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.2
+
+- **Clouds follow the chance of precipitation** for the next hours, in the
+  card, the Weather app and the badge: rain on the way brings more and
+  greyer clouds, a dry outlook thins them out. Clouds already in the sky
+  keep drifting when their number changes — new ones fade in, extra ones
+  fade out.
+- **Real little clouds in the badge** instead of blurry patches, peeking in
+  along its top and bottom edges so the text stays readable.
+- **Fixed**: the details sheet in the Weather app flickered, as if it kept
+  opening and closing. Home Assistant updates the app on every state change
+  in the house, and the sheet was rebuilt — opening animation included —
+  each time. Now it only refreshes its contents when the weather data it
+  shows changes, and keeps your scroll position and the value under your
+  finger.
+
 ## 0.6.1
 
 - **Fixed**: the Weather app opened as an empty page. Current Home Assistant

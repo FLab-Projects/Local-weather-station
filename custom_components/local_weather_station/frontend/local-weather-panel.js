@@ -486,17 +486,40 @@ class LocalWeatherDetailSheet extends HTMLElement {
       this._focusHour = this._clock().hour(ms);
     }
     this.setAttribute("open", "");
-    this._render();
+    this._render(false, true);
     requestAnimationFrame(() => this.shadowRoot.querySelector(".close")?.focus());
   }
 
+  // Home Assistant hands the panel a new `hass` on every state change in the
+  // house — many times a minute. Redraw only when something this sheet shows
+  // has changed, and never rebuild the dialog itself (that replayed its
+  // opening animation and made it flicker).
   update(ctx) {
     this._ctx = ctx;
-    if (this.hasAttribute("open")) this._render(true);
+    if (!this.hasAttribute("open")) return;
+    const key = this._dataKey();
+    if (key === this._lastDataKey) return;
+    this._render(true);
+  }
+
+  _dataKey() {
+    const c = this._ctx;
+    const st = c.hass?.states?.[c.entity];
+    const sun = c.hass?.states?.["sun.sun"];
+    if (!this._refs) this._refs = new WeakMap();
+    // forecasts and details arrive as new objects when they change
+    const id = (obj) => {
+      if (!obj) return 0;
+      if (!this._refs.has(obj)) this._refs.set(obj, (this._refSeq = (this._refSeq || 0) + 1));
+      return this._refs.get(obj);
+    };
+    return [st?.last_updated, sun?.state, id(c.hourly), id(c.daily), id(c.details), c.lang, c.timeZone].join("|");
   }
 
   close() {
     this.removeAttribute("open");
+    // drop the dialog, so the next opening animates again
+    this.shadowRoot.innerHTML = "";
     this.dispatchEvent(new CustomEvent("closed"));
   }
 
@@ -612,9 +635,11 @@ class LocalWeatherDetailSheet extends HTMLElement {
   }
 
   // ----------------------------------------------------------- render
-  _render(keepScroll = false) {
+  _render(keepScroll = false, revealChip = false) {
     this._chartGeom = null;
+    this._lastDataKey = this._dataKey();
     const sheetScroll = this.shadowRoot.querySelector(".sheet")?.scrollTop || 0;
+    const chipsScroll = this.shadowRoot.querySelector(".metrics")?.scrollLeft || 0;
     const t = this._t;
     const days = this._days();
     const clock = this._clock();
@@ -638,20 +663,24 @@ class LocalWeatherDetailSheet extends HTMLElement {
 
     const body = metric === "confidence" ? this._renderConfidence() : metric === "wind" ? this._renderWind() : this._renderMetric(metric);
 
-    this.shadowRoot.innerHTML = `<style>${SHEET_STYLE}</style>
-      <div class="backdrop"></div>
-      <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(t.metrics[metric])}">
+    const root = this.shadowRoot;
+    let sheet = root.querySelector(".sheet");
+    if (!sheet) {
+      // the frame is built once per opening; only its contents change later
+      root.innerHTML = `<style>${SHEET_STYLE}</style><div class="backdrop"></div><div class="sheet" role="dialog" aria-modal="true"></div>`;
+      root.querySelector(".backdrop").addEventListener("click", () => this.close());
+      sheet = root.querySelector(".sheet");
+    }
+    sheet.setAttribute("aria-label", t.metrics[metric]);
+    sheet.innerHTML = `
         <header>
           <div class="title"><ha-icon icon="${METRIC_ICONS[metric]}"></ha-icon>${esc(t.metrics[metric])}</div>
           <button class="close" aria-label="${esc(t.close)}"><ha-icon icon="mdi:close"></ha-icon></button>
         </header>
         ${metric === "confidence" || metric === "wind" ? "" : `<div class="days">${dayButtons}</div>`}
         <div class="metrics">${metricButtons}</div>
-        ${body}
-      </div>`;
+        ${body}`;
 
-    const root = this.shadowRoot;
-    root.querySelector(".backdrop").addEventListener("click", () => this.close());
     root.querySelector(".close").addEventListener("click", () => this.close());
     root.querySelectorAll("[data-day]").forEach((b) =>
       b.addEventListener("click", () => {
@@ -663,13 +692,22 @@ class LocalWeatherDetailSheet extends HTMLElement {
     root.querySelectorAll("[data-metric]").forEach((b) =>
       b.addEventListener("click", () => {
         this._metric = b.dataset.metric;
-        this._render(true);
+        this._render(true, true);
       }),
     );
     this._bindChart();
-    if (keepScroll) root.querySelector(".sheet").scrollTop = sheetScroll;
-    const sel = root.querySelector(".metrics .sel");
-    sel?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    if (keepScroll) sheet.scrollTop = sheetScroll;
+    const chips = root.querySelector(".metrics");
+    chips.scrollLeft = chipsScroll;
+    if (revealChip) {
+      // bring the chosen chip into view without moving the sheet itself
+      const sel = chips.querySelector(".sel");
+      if (sel) {
+        const left = sel.offsetLeft - chips.offsetLeft;
+        if (left < chips.scrollLeft) chips.scrollLeft = left - 20;
+        else if (left + sel.offsetWidth > chips.scrollLeft + chips.clientWidth) chips.scrollLeft = left + sel.offsetWidth - chips.clientWidth + 20;
+      }
+    }
   }
 
   // Headline, chart, summary and about for an hourly metric.
@@ -1030,6 +1068,7 @@ class LocalWeatherDetailSheet extends HTMLElement {
       tip.textContent = `${clock.time.format(new Date(p.ms))} · ${this._fmt(p.v, g.opts.digits)}${unit}`;
     };
     const hide = () => {
+      this._focusHour = null;
       scrub.style.display = "none";
       tip.style.display = "none";
     };
@@ -1038,8 +1077,12 @@ class LocalWeatherDetailSheet extends HTMLElement {
       const sx = ((e.clientX - rect.left) / rect.width) * g.W;
       return Math.max(0, Math.min(24, ((sx - g.left) / (g.W - g.left - g.right)) * 24));
     };
-    svg.addEventListener("pointermove", (e) => show(hourAt(e)));
-    svg.addEventListener("pointerdown", (e) => show(hourAt(e)));
+    const track = (e) => {
+      this._focusHour = hourAt(e);
+      show(this._focusHour);
+    };
+    svg.addEventListener("pointermove", track);
+    svg.addEventListener("pointerdown", track);
     svg.addEventListener("pointerleave", hide);
     if (this._focusHour !== null && this._focusHour !== undefined) show(this._focusHour);
   }
