@@ -9,7 +9,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-const CARD_VERSION = "0.3.0";
+const CARD_VERSION = "0.4.0";
 
 const I18N = {
   en: {
@@ -53,6 +53,18 @@ const I18N = {
       daily_count: "Days to show",
       animated: "Animated sky",
       show_details: "Show detail tiles",
+      info: "Second line",
+      show_name: "Show the name",
+    },
+    badge: {
+      info: {
+        high_low: "Today's high and low",
+        precipitation: "Chance of rain",
+        condition: "Weather condition",
+        feels_like: "Feels like",
+        none: "Temperature only",
+      },
+      feels: "feels",
     },
   },
   ru: {
@@ -96,6 +108,18 @@ const I18N = {
       daily_count: "Сколько дней показывать",
       animated: "Анимированное небо",
       show_details: "Показывать плитки с деталями",
+      info: "Вторая строка",
+      show_name: "Показывать название",
+    },
+    badge: {
+      info: {
+        high_low: "Максимум и минимум сегодня",
+        precipitation: "Вероятность осадков",
+        condition: "Погодные условия",
+        feels_like: "Ощущается как",
+        none: "Только температура",
+      },
+      feels: "ощущ.",
     },
   },
 };
@@ -1185,6 +1209,299 @@ class LocalWeatherCard extends HTMLElement {
   }
 }
 
+
+// ============================================================================
+// Local Weather Badge — a small sky for the top of a dashboard view.
+// ============================================================================
+
+const BADGE_STYLE = `
+  :host { display: inline-block; -webkit-tap-highlight-color: transparent; }
+  .badge {
+    position: relative; isolation: isolate; overflow: hidden;
+    display: inline-flex; align-items: center; gap: 7px;
+    height: var(--ha-badge-size, 36px); box-sizing: border-box; padding: 0 13px 0 5px;
+    border-radius: var(--ha-badge-border-radius, calc(var(--ha-badge-size, 36px) / 2));
+    color: #fff; cursor: pointer; user-select: none; white-space: nowrap;
+    font-family: var(--ha-font-family-body, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    box-shadow: var(--ha-card-box-shadow, 0 1px 3px rgba(0, 0, 0, .18)), inset 0 1px 0 rgba(255, 255, 255, .22);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .22); transition: background 1s ease;
+  }
+  .badge.light { text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
+  .badge.light .ico { background: rgba(30, 45, 60, .22); }
+  .badge:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+  .fx { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+  .fx > * { position: absolute; }
+  .ico {
+    width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none;
+    background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18);
+  }
+  .ico ha-icon { --mdc-icon-size: 18px; display: flex; }
+  .ico.sun { color: #ffd76a; }
+  .txt { display: flex; align-items: baseline; gap: 6px; line-height: 1; }
+  .name { font-size: 12px; font-weight: 500; opacity: .85; }
+  .temp { font-size: 14px; font-weight: 600; letter-spacing: .01em; }
+  .info { font-size: 12px; font-weight: 500; opacity: .88; display: inline-flex; align-items: center; gap: 2px; }
+  .info ha-icon { --mdc-icon-size: 13px; display: flex; }
+
+  .glow { right: -14px; top: -22px; width: 56px; height: 56px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 236, 170, .85), rgba(255, 214, 120, .25) 45%, rgba(255, 214, 120, 0) 70%);
+    animation: b-pulse 6s ease-in-out infinite; }
+  .puff { top: -6px; height: 22px; border-radius: 12px; background: rgba(255, 255, 255, .55); filter: blur(5px);
+    animation: b-drift linear infinite; }
+  .dark .puff { background: rgba(40, 48, 60, .55); }
+  .drop { top: -10px; width: 1.4px; height: 8px; border-radius: 1px; background: rgba(215, 233, 255, .75);
+    transform: rotate(8deg); animation: b-fall linear infinite; }
+  .flake { top: -6px; width: 3px; height: 3px; border-radius: 50%; background: rgba(255, 255, 255, .9);
+    animation: b-snow linear infinite; }
+  .star { width: 2px; height: 2px; border-radius: 50%; background: #fff; animation: b-twinkle ease-in-out infinite; }
+  .band { left: -40%; width: 180%; height: 14px; border-radius: 8px; background: rgba(255, 255, 255, .35);
+    filter: blur(4px); animation: b-fog ease-in-out infinite alternate; }
+  .flash { inset: 0; background: #fff; opacity: 0; animation: b-flash 7s linear infinite; }
+
+  @keyframes b-pulse { 50% { transform: scale(1.12); } }
+  @keyframes b-drift { from { transform: translateX(-60px); } to { transform: translateX(var(--w, 160px)); } }
+  @keyframes b-fall { from { transform: translate(0, 0) rotate(8deg); } to { transform: translate(-5px, 52px) rotate(8deg); } }
+  @keyframes b-snow { 0% { transform: translate(0, 0); } 50% { transform: translate(3px, 22px); } 100% { transform: translate(-2px, 46px); } }
+  @keyframes b-twinkle { 50% { opacity: .2; } }
+  @keyframes b-fog { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
+  @keyframes b-flash { 0%, 90% { opacity: 0; } 91% { opacity: .55; } 92% { opacity: .1; } 93% { opacity: .4; } 100% { opacity: 0; } }
+
+  .static .fx > *, .paused .fx > * { animation-play-state: paused; }
+  .static .drop, .static .flake { display: none; }
+  @media (prefers-reduced-motion: reduce) { .fx > * { animation: none !important; } .drop, .flake, .flash { display: none; } }
+`;
+
+const BADGE_INFO = ["high_low", "precipitation", "condition", "feels_like", "none"];
+
+class LocalWeatherBadge extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._forecast = { hourly: null, daily: null };
+    this._subs = {};
+    this._fxKey = null;
+  }
+
+  static getConfigForm() {
+    const lang = (document.documentElement.lang || navigator.language || "en").startsWith("ru") ? "ru" : "en";
+    const t = I18N[lang];
+    return {
+      schema: [
+        { name: "entity", required: true, selector: { entity: { domain: "weather" } } },
+        {
+          name: "info",
+          selector: { select: { mode: "dropdown", options: BADGE_INFO.map((value) => ({ value, label: t.badge.info[value] })) } },
+        },
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            { name: "show_name", selector: { boolean: {} } },
+            { name: "animated", selector: { boolean: {} } },
+          ],
+        },
+        { name: "name", selector: { text: {} } },
+      ],
+      computeLabel: (schema) => t.editor[schema.name],
+    };
+  }
+
+  static getStubConfig(hass) {
+    const weather = Object.keys(hass.states).filter((id) => id.startsWith("weather."));
+    const ours = weather.find((id) => hass.states[id].attributes.model_status !== undefined);
+    return { entity: ours || weather[0] || "", info: "high_low" };
+  }
+
+  setConfig(config) {
+    if (!config || !config.entity) throw new Error("entity is required");
+    if (config.info && !BADGE_INFO.includes(config.info)) throw new Error(`info must be one of ${BADGE_INFO.join(", ")}`);
+    const old = this._config;
+    this._config = { info: "high_low", animated: true, show_name: false, ...config };
+    if (old && (old.entity !== this._config.entity || old.info !== this._config.info)) {
+      this._forecast = { hourly: null, daily: null };
+      this._unsubscribe();
+    }
+    this._key = null;
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._subscribe();
+    this._render();
+  }
+
+  connectedCallback() {
+    this._subscribe();
+    this._render();
+    this._observer = new IntersectionObserver((entries) => {
+      this._visible = entries.some((e) => e.isIntersecting);
+      this.shadowRoot.querySelector(".badge")?.classList.toggle("paused", !this._visible);
+    });
+    this._observer.observe(this);
+  }
+
+  disconnectedCallback() {
+    this._unsubscribe();
+    this._observer?.disconnect();
+  }
+
+  get _lang() {
+    return this._hass?.locale?.language || this._hass?.language || "en";
+  }
+
+  get _t() {
+    return I18N[this._lang.startsWith("ru") ? "ru" : "en"];
+  }
+
+  // Only the forecast the chosen second line needs.
+  _neededForecast() {
+    const a = this._hass?.states[this._config?.entity]?.attributes || {};
+    if (this._config?.info === "high_low") return "daily";
+    if (this._config?.info === "precipitation" && a.precipitation_chance === undefined) return "hourly";
+    return null;
+  }
+
+  _subscribe() {
+    const type = this._neededForecast();
+    if (!type || this._subs[type] || !this._hass?.connection || !this.isConnected) return;
+    this._subs[type] = this._hass.connection
+      .subscribeMessage(
+        (msg) => {
+          this._forecast[type] = msg.forecast || [];
+          this._key = null;
+          this._render();
+        },
+        { type: "weather/subscribe_forecast", entity_id: this._config.entity, forecast_type: type },
+      )
+      .catch(() => null);
+  }
+
+  _unsubscribe() {
+    Object.values(this._subs).forEach((p) => p.then((unsub) => unsub && unsub()).catch(() => {}));
+    this._subs = {};
+  }
+
+  _night() {
+    const sun = this._hass?.states["sun.sun"];
+    if (sun) return sun.state === "below_horizon";
+    const h = new Date().getHours();
+    return h < 7 || h >= 19;
+  }
+
+  _conditionName(condition) {
+    const key = `component.weather.entity_component._.state.${condition}`;
+    const localized = this._hass?.localize?.(key);
+    if (localized && localized !== key) return localized;
+    return CONDITION_FALLBACK[this._lang.startsWith("ru") ? "ru" : "en"][condition] || condition || "";
+  }
+
+  _info(stateObj) {
+    const a = stateObj.attributes;
+    const t = this._t;
+    switch (this._config.info) {
+      case "high_low": {
+        const today = this._forecast.daily?.[0];
+        return today ? `↑${round(today.temperature)}° ↓${round(today.templow)}°` : "";
+      }
+      case "precipitation": {
+        let p = a.precipitation_chance;
+        if (p === undefined && this._forecast.hourly) {
+          const values = this._forecast.hourly.slice(0, 12).map((f) => f.precipitation_probability).filter((v) => v !== undefined && v !== null);
+          p = values.length ? Math.max(...values) : undefined;
+        }
+        return p === undefined ? "" : `<ha-icon icon="mdi:umbrella-outline"></ha-icon>${Math.round(p)}%`;
+      }
+      case "condition":
+        return esc(this._conditionName(stateObj.state));
+      case "feels_like":
+        return a.apparent_temperature === undefined ? "" : `${esc(t.badge.feels)} ${round(a.apparent_temperature)}°`;
+      default:
+        return "";
+    }
+  }
+
+  _fx(condition, night) {
+    const s = sceneFor(condition, night);
+    const parts = [];
+    if (s.sun) parts.push('<div class="glow"></div>');
+    if (s.stars) {
+      [[18, 7, 3.1], [46, 24, 4.3], [71, 10, 2.6], [88, 26, 3.7]].forEach(([x, y, d], i) =>
+        parts.push(`<div class="star" style="left:${x}%;top:${y}px;animation-duration:${d}s;animation-delay:-${i * 0.7}s"></div>`),
+      );
+    }
+    for (let i = 0; i < Math.min(3, Math.ceil(s.clouds / 2)); i++) {
+      parts.push(`<div class="puff" style="width:${46 + i * 14}px;top:${-8 + i * 9}px;animation-duration:${22 + i * 9}s;animation-delay:-${i * 7}s"></div>`);
+    }
+    if (s.fog) {
+      parts.push('<div class="band" style="top:8px;animation-duration:7s"></div><div class="band" style="top:20px;animation-duration:9s;animation-delay:-3s"></div>');
+    }
+    const drops = Math.round(6 * s.rain);
+    for (let i = 0; i < drops; i++) {
+      parts.push(`<div class="drop" style="left:${8 + ((i * 37) % 88)}%;animation-duration:${0.55 + ((i * 13) % 5) / 20}s;animation-delay:-${(i * 0.17) % 1}s"></div>`);
+    }
+    const flakes = Math.round(6 * s.snow);
+    for (let i = 0; i < flakes; i++) {
+      parts.push(`<div class="flake" style="left:${6 + ((i * 41) % 90)}%;animation-duration:${2.4 + (i % 3) * 0.5}s;animation-delay:-${(i * 0.53) % 2.4}s"></div>`);
+    }
+    if (s.flash) parts.push('<div class="flash"></div>');
+    return { html: parts.join(""), dark: s.dark || night };
+  }
+
+  _render() {
+    if (!this._config || !this._hass) return;
+    const stateObj = this._hass.states[this._config.entity];
+    const night = this._night();
+    const key = [stateObj?.last_updated, stateObj?.state, night, this._forecast.daily?.length, this._forecast.hourly?.length, this._lang, JSON.stringify(this._config)].join("|");
+    if (key === this._key) return;
+    this._key = key;
+
+    if (!this.shadowRoot.querySelector(".badge")) {
+      this.shadowRoot.innerHTML = `<style>${BADGE_STYLE}</style><div class="badge" role="button" tabindex="0"><div class="fx"></div><div class="ico"><ha-icon></ha-icon></div><div class="txt"></div></div>`;
+      const badge = this.shadowRoot.querySelector(".badge");
+      const open = () =>
+        this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: this._config.entity }, bubbles: true, composed: true }));
+      badge.addEventListener("click", open);
+      badge.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          open();
+        }
+      });
+    }
+    const badge = this.shadowRoot.querySelector(".badge");
+    const txt = this.shadowRoot.querySelector(".txt");
+    if (!stateObj) {
+      badge.style.background = "var(--secondary-background-color, #555)";
+      txt.innerHTML = `<span class="info">${esc(this._t.noEntity)}</span>`;
+      return;
+    }
+    const condition = stateObj.state;
+    const palette = SKIES[skyFor(condition)][night ? "night" : "day"];
+    badge.style.background = `linear-gradient(135deg, ${palette[0]} 0%, ${palette[1]} 100%)`;
+    badge.classList.toggle("static", this._config.animated === false);
+    badge.classList.toggle("light", !night && ["snow", "fog", "cloudy"].includes(skyFor(condition)));
+
+    const fxKey = `${condition}|${night}`;
+    if (fxKey !== this._fxKey) {
+      this._fxKey = fxKey;
+      const fx = this._fx(condition, night);
+      this.shadowRoot.querySelector(".fx").innerHTML = fx.html;
+      badge.classList.toggle("dark", fx.dark);
+    }
+
+    const ico = this.shadowRoot.querySelector(".ico");
+    const iconName = night && condition === "partlycloudy" ? "mdi:weather-night-partly-cloudy" : night && condition === "sunny" ? "mdi:weather-night" : ICONS[condition] || "mdi:weather-cloudy";
+    ico.querySelector("ha-icon").setAttribute("icon", iconName);
+    ico.classList.toggle("sun", condition === "sunny" && !night);
+
+    const name = this._config.name || stateObj.attributes.friendly_name || "";
+    const info = this._info(stateObj);
+    txt.innerHTML = `${this._config.show_name ? `<span class="name">${esc(name)}</span>` : ""}<span class="temp">${round(stateObj.attributes.temperature)}°</span>${info ? `<span class="info">${info}</span>` : ""}`;
+    badge.setAttribute("aria-label", `${name}: ${round(stateObj.attributes.temperature)}°, ${this._conditionName(condition)}`);
+  }
+}
+
 if (!customElements.get("local-weather-card")) {
   customElements.define("local-weather-card", LocalWeatherCard);
   window.customCards = window.customCards || [];
@@ -1192,6 +1509,15 @@ if (!customElements.get("local-weather-card")) {
     type: "local-weather-card",
     name: "Local Weather Card",
     description: "Animated weather card with a living sky: drifting clouds, rain, snow, fog and lightning.",
+    preview: true,
+    documentationURL: "https://github.com/FLab-Projects/Local-weather-station",
+  });
+  customElements.define("local-weather-badge", LocalWeatherBadge);
+  window.customBadges = window.customBadges || [];
+  window.customBadges.push({
+    type: "local-weather-badge",
+    name: "Local Weather Badge",
+    description: "A tiny living sky with the temperature for the top of a dashboard.",
     preview: true,
     documentationURL: "https://github.com/FLab-Projects/Local-weather-station",
   });

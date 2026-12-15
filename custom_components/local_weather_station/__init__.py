@@ -10,12 +10,12 @@ import logging
 from pathlib import Path
 
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from .const import CARD_URL, DOMAIN, VERSION
+from .const import CARD_URL, DOMAIN, RESTART_ISSUE, VERSION
 from .coordinator import LWSConfigEntry, LWSCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -52,8 +52,29 @@ async def _async_register_card(hass: HomeAssistant) -> None:
         # The manifest version (stamped by the release workflow) busts browser caches.
         integration = await async_get_integration(hass, DOMAIN)
         add_extra_js_url(hass, f"{CARD_URL}?v={integration.version or VERSION}")
+        _async_restart_hint(hass)
     else:
         _LOGGER.debug("Frontend not loaded; add %s as a dashboard resource manually", CARD_URL)
+
+
+def _async_restart_hint(hass: HomeAssistant) -> None:
+    """Suggest one restart when the card was registered while Home Assistant was running.
+
+    Dashboards that are already open (and the card picker) only learn about new
+    frontend modules on a full load, so the first setup without a restart may not
+    show the card. Set up during start-up, the card is there from the first page.
+    """
+    if hass.state is CoreState.running:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            RESTART_ISSUE,
+            is_fixable=True,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=RESTART_ISSUE,
+        )
+    else:
+        ir.async_delete_issue(hass, DOMAIN, RESTART_ISSUE)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LWSConfigEntry) -> bool:

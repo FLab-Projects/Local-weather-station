@@ -20,6 +20,7 @@ depth, performance and diagnostics.
   - [Forecast confidence](#forecast-confidence)
 - [Pressure, humidity and air quality formulas](#pressure-humidity-and-air-quality-formulas)
 - [The weather card](#the-weather-card)
+- [The weather badge](#the-weather-badge)
 - [Performance](#performance)
 - [Diagnostics](#diagnostics)
 
@@ -299,6 +300,34 @@ the tab is hidden, honours `prefers-reduced-motion`, and `animated: false`
 draws one still frame (with snow caps when it snows). In a headless Chrome
 without a GPU the busiest scenes (downpour, snow) take about 10 % of one CPU
 core; a clear sky with clouds almost nothing.
+
+## The weather badge
+
+`custom:local-weather-badge` lives in the same file as the card and is
+registered with it.
+
+| Option | Default | |
+|---|---|---|
+| `entity` | — | Any `weather` entity (required) |
+| `info` | `high_low` | The detail after the temperature: `high_low` (today's high and low), `precipitation` (chance of rain — this integration's 12-hour value, otherwise the highest of the next 12 hourly forecasts), `condition`, `feels_like`, `none` |
+| `show_name` | `false` | Show the name before the temperature |
+| `name` | the entity's name | The name to show |
+| `animated` | `true` | The tiny sky; off keeps the still scene without falling rain or snow |
+
+It subscribes only to the forecast its `info` needs (daily for `high_low`,
+hourly for `precipitation` without this integration). The sky is pure CSS —
+a handful of elements per badge — and freezes when the badge is out of view
+or *Reduce motion* is on. A tap (or Enter) opens the entity's more-info
+dialog; the height and rounding follow Home Assistant's badge theme
+variables.
+
+**Why a restart after the first setup.** The card and badge are registered
+when the integration loads. Set up during Home Assistant's start, they are
+in every dashboard from the first page; set up while it is running,
+dashboards that are already open — and the card and badge pickers — may not
+see them until a full reload. So the integration raises a fixable *Repairs*
+issue that restarts Home Assistant in one click; it disappears on the next
+start.
 
 ## Performance
 

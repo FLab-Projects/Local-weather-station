@@ -57,6 +57,9 @@
     },
     "abort": {
       "already_configured": "This station is already configured"
+    },
+    "create_entry": {
+      "default": "Your station is ready — the forecast is already running.\n\nTo see the **Local Weather Card** and the **weather badge** on your dashboards, restart Home Assistant once (*Settings → System → Restart*) — or use the one-click fix in *Settings → Repairs*."
     }
   },
   "options": {
@@ -118,6 +121,17 @@
     "no_state_class": {
       "title": "{station}: sensors without long-term statistics",
       "description": "Home Assistant keeps no long-term statistics for {entities} because they have no `state_class`. The local forecast cannot learn from their history.\n\nAdd `state_class: measurement` to these sensors (in ESPHome, MQTT discovery, a template sensor, or via *customize*). Statistics start building from the next full hour."
+    },
+    "restart_required": {
+      "title": "Restart Home Assistant to show the weather card",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Restart Home Assistant?",
+            "description": "Local Weather Station was set up while Home Assistant was running. Dashboards pick up its **weather card** and **badge** after one restart.\n\nPress **Submit** to restart now; Home Assistant will be unavailable for a minute."
+          }
+        }
+      }
     }
   },
   "entity": {

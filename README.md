@@ -50,6 +50,9 @@ nothing leaves your network.
   splashes on the panels, snow that piles up on them, rolling fog,
   lightning, stars at night. It loads by itself and works with any weather
   entity.
+- 💊 **A weather badge** for the top of a dashboard — a tiny living sky with
+  the temperature and today's high and low, the chance of rain, the
+  condition or "feels like".
 - 🔌 **Any sensors, any units** — ESPHome, Zigbee, MQTT, template sensors;
   °C or °F, hPa, mmHg or inHg, mm or inches of rain — converted for you.
 - 🩺 **Honest about itself** — sensors for forecast confidence and for the
@@ -104,7 +107,9 @@ Home Assistant.
    from.
 
 That's it. The forecast appears at once and gets better as history
-accumulates; the **Local Weather Card** is already in the card picker.
+accumulates. **Restart Home Assistant once** after the first setup so open
+dashboards load the **Local Weather Card** and the **weather badge** —
+*Settings → Repairs* offers it as a one-click fix.
 
 ### What you get
 
@@ -160,6 +165,27 @@ The animation pauses when the card is out of view or the tab is hidden,
 honours the system *Reduce motion* setting, and `animated: false` switches
 it off for weak wall tablets. Details:
 [the card in depth](docs/advanced.md#the-weather-card).
+
+### The weather badge
+
+A small capsule for the badge row at the top of a view: the same living sky
+in miniature (sun glow, drifting clouds, rain, snow, fog, lightning, stars),
+the weather icon and the temperature, plus one detail of your choice. A tap
+opens the weather entity. *Edit dashboard → Add badge* → **Local Weather
+Badge**, or in YAML:
+
+```yaml
+badges:
+  - type: custom:local-weather-badge
+    entity: weather.local_weather_station
+    info: high_low     # precipitation, condition, feels_like or none
+    show_name: false   # the station's name before the temperature
+    animated: true
+```
+
+<p align="center">
+  <img src="images/badges-en.webp" alt="Weather badges in light and dark themes: sunny, partly cloudy at night, rain, snow, thunderstorm, fog" width="808">
+</p>
 
 ### Standard cards
 
@@ -324,11 +350,12 @@ the device page; the forecast sharpens over the first months by itself.
 </details>
 
 <details>
-<summary><b>The card is not in the card picker or shows an old version</b></summary>
+<summary><b>The card or badge is not in the picker, or shows an old version</b></summary>
 
-Reload the browser page (in the companion app, reset the frontend cache in
-the app's settings). The card is registered automatically
-when the integration loads.
+After the very first setup, restart Home Assistant once — *Settings →
+Repairs* has a one-click fix. After an update, reload the browser page (in
+the companion app, reset the frontend cache in the app's settings). The card
+and badge are registered automatically when the integration loads.
 
 </details>
 

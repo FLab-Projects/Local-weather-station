@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0
+
+- **Weather badge** `custom:local-weather-badge` for the badge row at the
+  top of a dashboard: a tiny living sky (sun glow, clouds, rain, snow, fog,
+  lightning, stars) with the weather icon, the temperature and one detail —
+  today's high and low, chance of rain, condition or "feels like". A tap
+  opens the weather entity; visual editor, light and dark themes, pauses
+  when out of view and under *Reduce motion*.
+- **One restart, suggested**: after the first setup, a fixable notice in
+  *Repairs* restarts Home Assistant in one click so open dashboards load the
+  card and badge; the success message of the setup says so too. It only
+  appears when the integration was set up while Home Assistant was running.
+- **Icon** in the same proportions as our other integrations: a transparent
+  border around the tile and a lighter picture.
+
 ## 0.3.0
 
 - **The sky touches the card**: about a third of the raindrops fly "closer"

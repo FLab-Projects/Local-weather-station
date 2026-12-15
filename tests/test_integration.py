@@ -398,3 +398,37 @@ async def test_card_is_served(hass: HomeAssistant, hass_client) -> None:
     from custom_components.local_weather_station import _async_register_card
 
     await _async_register_card(hass)
+
+
+@pytest.mark.usefixtures("auto_enable_custom_integrations")
+async def test_restart_hint_and_fix_flow(hass: HomeAssistant) -> None:
+    """Set up live: a Repairs issue offers one restart; at start-up it is cleared."""
+    from homeassistant.core import CoreState
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    from custom_components.local_weather_station import _async_restart_hint
+    from custom_components.local_weather_station.const import RESTART_ISSUE
+    from custom_components.local_weather_station.repairs import async_create_fix_flow
+
+    registry = ir.async_get(hass)
+    _async_restart_hint(hass)  # the test instance is running, like a live setup
+    issue = registry.async_get_issue(DOMAIN, RESTART_ISSUE)
+    assert issue is not None
+    assert issue.is_fixable
+
+    restarts = async_mock_service(hass, "homeassistant", "restart")
+    flow = await async_create_fix_flow(hass, RESTART_ISSUE, None)
+    flow.hass = hass
+    result = await flow.async_step_init()
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "confirm"
+    result = await flow.async_step_confirm({})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert len(restarts) == 1
+
+    hass.set_state(CoreState.starting)
+    _async_restart_hint(hass)
+    assert registry.async_get_issue(DOMAIN, RESTART_ISSUE) is None
+    hass.set_state(CoreState.running)
