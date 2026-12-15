@@ -89,6 +89,8 @@ from .engine.zambretti import ZambrettiResult, zambretti
 
 _LOGGER = logging.getLogger(__name__)
 
+DETAIL_HOURS = 48  # recent observations shown by the sidebar app
+
 type LWSConfigEntry = ConfigEntry[LWSCoordinator]
 
 _CARDINALS = {
@@ -362,8 +364,10 @@ class LWSCoordinator(DataUpdateCoordinator[LWSData]):
                     self._rain_samples.append((ts, value))
 
     # ---------------------------------------------------------------- model
-    async def _async_build_history(self) -> None:
-        """Rebuild the hourly history from long-term statistics."""
+    async def _async_fetch_statistics(
+        self, start: datetime
+    ) -> tuple[dict[str, list[tuple[float, float | None]]], list[str]]:
+        """Hourly long-term statistics of every source since ``start`` (metric units)."""
         sources = {
             "temp": self._sources_snapshot.get(CONF_TEMPERATURE),
             "rh": self._sources_snapshot.get(CONF_HUMIDITY),
@@ -373,7 +377,6 @@ class LWSCoordinator(DataUpdateCoordinator[LWSData]):
             "pm25": self._sources_snapshot.get(CONF_PM25),
             "pm10": self._sources_snapshot.get(CONF_PM10),
         }
-        start = dt_util.utcnow() - timedelta(days=self.history_days)
         units = {
             TemperatureConverter.UNIT_CLASS: UnitOfTemperature.CELSIUS,
             PressureConverter.UNIT_CLASS: UnitOfPressure.HPA,
@@ -407,6 +410,12 @@ class LWSCoordinator(DataUpdateCoordinator[LWSData]):
                     raw["rain_rate"] = [(_row_ts(row), row.get("mean")) for row in series]
             else:
                 raw[key] = [(_row_ts(row), row.get("mean")) for row in series]
+        return raw, missing
+
+    async def _async_build_history(self) -> None:
+        """Rebuild the hourly history from long-term statistics."""
+        start = dt_util.utcnow() - timedelta(days=self.history_days)
+        raw, missing = await self._async_fetch_statistics(start)
 
         no_state_class = [
             entity_id
@@ -630,6 +639,139 @@ class LWSCoordinator(DataUpdateCoordinator[LWSData]):
         )
         self._forecast_time = now.timestamp()
         self._force_forecast = False
+
+    # ---------------------------------------------------------------- details
+    async def async_details(self) -> dict[str, Any]:
+        """What the sidebar app shows beyond the weather entity (metric units).
+
+        Recent hours come straight from the statistics (not from the cached
+        model), so today's chart always ends at the last full hour.
+        """
+        tz = dt_util.get_default_time_zone()
+        now = dt_util.utcnow()
+        raw, _ = await self._async_fetch_statistics(now - timedelta(hours=DETAIL_HOURS))
+        recent = await self.hass.async_add_executor_job(
+            History.build, raw, tz, self.altitude, self.pressure_is_sea_level
+        )
+        normals = await self.hass.async_add_executor_job(self._normals, now.timestamp(), tz)
+        data = self.data
+        forecast = data.forecast if data else None
+
+        def rnd(value: float | None, digits: int = 1) -> float | None:
+            return None if value is None else round(value, digits)
+
+        observed: list[dict[str, Any]] = []
+        for i in range(recent.count):
+            temp, rh = recent.data["temp"][i], recent.data["rh"][i]
+            observed.append(
+                {
+                    "ts": recent.ts0 + i * 3600,
+                    "temperature": rnd(temp),
+                    "humidity": rnd(rh, 0),
+                    "pressure": rnd(recent.data["slp"][i]),
+                    "dew_point": rnd(dew_point(temp, rh))
+                    if temp is not None and rh is not None
+                    else None,
+                    "pm1": rnd(recent.data["pm1"][i]),
+                    "pm25": rnd(recent.data["pm25"][i]),
+                    "pm10": rnd(recent.data["pm10"][i]),
+                    "wet": recent.data["wet"][i] if recent.wet_source == "rain_sensor" else None,
+                }
+            )
+        if data is not None and data.temperature is not None:
+            observed.append(
+                {
+                    "ts": now.timestamp(),
+                    "now": True,
+                    "temperature": rnd(data.temperature),
+                    "humidity": rnd(data.humidity, 0),
+                    "pressure": data.sea_level_pressure,
+                    "dew_point": data.dew_point,
+                    "pm1": rnd(data.pm1),
+                    "pm25": rnd(data.pm25),
+                    "pm10": rnd(data.pm10),
+                    "wet": data.raining,
+                }
+            )
+
+        learning = {
+            name: {
+                str(lead): {
+                    "mae": rnd(self.learner.mae(var, lead), 2),
+                    "mae_raw": rnd(self.learner.mae(var, lead, raw=True), 2),
+                    "samples": self.learner.samples(var, lead),
+                }
+                for lead in VERIFY_HORIZONS
+            }
+            for var, name in (("temp", "temperature"), ("rh", "humidity"), ("slp", "pressure"))
+        }
+        return {
+            "entry_id": self.config_entry.entry_id,
+            "title": self.config_entry.title,
+            "units": {"temperature": UnitOfTemperature.CELSIUS, "pressure": UnitOfPressure.HPA},
+            "observed": observed,
+            "normals": normals,
+            "pm_forecast": [
+                {"ts": h.ts, "pm1": h.pm1, "pm25": h.pm25, "pm10": h.pm10}
+                for h in (forecast.hourly if forecast else [])
+                if h.pm25 is not None or h.pm10 is not None
+            ],
+            "learning": learning,
+            "self_correction": self.self_correction,
+            "model": {
+                "status": self._model_status,
+                "history_days": round(self.history.days_of_data, 1) if self.history else 0.0,
+                "analogs": forecast.analogs if forecast else 0,
+                "analog_spread_24h": rnd(forecast.analog_spread_24h) if forecast else None,
+                "confidence_24h": forecast.confidence_24h if forecast else None,
+                "precipitation_source": self.history.wet_source if self.history else "none",
+            },
+            "barometer": {
+                "zambretti": data.zambretti.key if data and data.zambretti else None,
+                "letter": data.zambretti.letter if data and data.zambretti else None,
+                "trend": data.pressure_trend if data else None,
+                "change_3h": data.pressure_change_3h if data else None,
+                "precipitation_chance_12h": round(forecast.p_wet_12h * 100) if forecast else None,
+            },
+            "air": {"eu": data.aqi_eu, "us": data.aqi_us, "us_pollutant": data.aqi_us_pollutant}
+            if data
+            else None,
+            "sources": {
+                "precipitation": self.has_source(CONF_PRECIPITATION),
+                "pm": self.has_source(CONF_PM25) or self.has_source(CONF_PM10),
+                "wind": self.has_source(CONF_WIND_SPEED),
+                "daily_mean": self.has_source(CONF_TEMPERATURE_DAILY_MEAN),
+            },
+        }
+
+    def _normals(self, now_ts: float, tz) -> list[dict[str, Any]]:
+        """The station's own climatological high/low for today and the next week."""
+        history = self.history
+        if history is None:
+            return []
+        today = datetime.fromtimestamp(now_ts, tz).date()
+        normals: list[dict[str, Any]] = []
+        for offset in range(8):
+            day = today + timedelta(days=offset)
+            midnight = datetime(day.year, day.month, day.day, tzinfo=tz)
+            temps: list[float] = []
+            humidity: list[float] = []
+            for hour in range(24):
+                point = history.climatology((midnight + timedelta(hours=hour)).timestamp())
+                if (temp := point.get("temp")) is not None:
+                    temps.append(temp)
+                if (rh := point.get("rh")) is not None:
+                    humidity.append(rh)
+            if temps:
+                normals.append(
+                    {
+                        "date": day.isoformat(),
+                        "high": round(max(temps), 1),
+                        "low": round(min(temps), 1),
+                        "humidity": round(sum(humidity) / len(humidity)) if humidity else None,
+                    }
+                )
+        return normals
 
     @staticmethod
     def _verification_payload(

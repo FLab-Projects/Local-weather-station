@@ -26,7 +26,8 @@
    `CONDITION_FALLBACK` и `ZAMBRETTI` в
    `custom_components/local_weather_station/frontend/local-weather-card.js`
    и выберите его в геттерах `_t` / `_lang` (для языков без перевода
-   используется английский).
+   используется английский). Приложение «Погода»: добавьте блок в `T` в
+   `local-weather-panel.js` и расширьте его геттер `_lang`.
 3. По желанию — `README.<язык>.md`; добавьте ссылку на него в строку языков
    в начале README.
 
@@ -69,8 +70,11 @@ custom_components/local_weather_station/
 ├── weather.py          погодная сущность
 ├── sensor.py, number.py, switch.py, button.py
 ├── diagnostics.py      скачивание диагностики
+├── websocket.py        команды приложения: stations, details
+├── frontend.py         раздаёт frontend/, подключает карточку, регистрирует приложение
 ├── frontend/
-│   └── local-weather-card.js   погодная карточка; раздаётся и регистрируется в __init__.py
+│   ├── local-weather-card.js    погодная карточка и значок
+│   └── local-weather-panel.js   приложение «Погода» с окном подробностей
 ├── brand/              иконки для Home Assistant 2026.3+
 └── translations/       en, ru
 ```
@@ -81,7 +85,9 @@ custom_components/local_weather_station/
 (тоже в рабочем потоке) с выученными поправками, сохраняет прогноз для
 будущей проверки и передаёт снимок `LWSData` сущностям. **Карточка**
 подписывается на прогнозы погодной сущности через websocket, как любая
-погодная карточка.
+погодная карточка. **Приложение** встраивает карточку и запрашивает у интеграции
+последние 48 часов, нормы и таблицу обучения командой
+`local_weather_station/details`.
 
 ## Выпуск версии
 

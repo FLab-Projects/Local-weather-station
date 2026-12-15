@@ -26,7 +26,8 @@ Thanks for helping! You do not need to write code to make a difference:
    `CONDITION_FALLBACK` and `ZAMBRETTI` in
    `custom_components/local_weather_station/frontend/local-weather-card.js`
    and pick it in the `_t` / `_lang` getters (missing languages fall back to
-   English).
+   English). The Weather app: add a block to `T` in `local-weather-panel.js`
+   and extend its `_lang` getter.
 3. Add a `README.<language>.md` if you like — link it from the language line
    at the top of the README.
 
@@ -69,8 +70,11 @@ custom_components/local_weather_station/
 ├── weather.py          the weather entity
 ├── sensor.py, number.py, switch.py, button.py
 ├── diagnostics.py      the diagnostics download
+├── websocket.py        the app's commands: stations, details
+├── frontend.py         serves frontend/, loads the card, registers the sidebar app
 ├── frontend/
-│   └── local-weather-card.js   the weather card, served and registered by __init__.py
+│   ├── local-weather-card.js    the weather card and badge
+│   └── local-weather-panel.js   the Weather app with its details sheet
 ├── brand/              icons shown by Home Assistant 2026.3+
 └── translations/       en, ru
 ```
@@ -81,7 +85,9 @@ long-term statistics in a worker thread. Every 15 minutes it runs the
 `Forecaster` (also in a worker thread) with the learned biases, records the
 forecast for later verification and hands a `LWSData` snapshot to the
 entities. The **card** subscribes to the weather entity's forecasts over the
-websocket like any weather card.
+websocket like any weather card. The **app** embeds the card and asks the
+integration for the last 48 hours, the normals and the learning table with
+`local_weather_station/details`.
 
 ## Releasing
 

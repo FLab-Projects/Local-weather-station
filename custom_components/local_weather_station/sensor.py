@@ -14,7 +14,6 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
-    CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
     PERCENTAGE,
     EntityCategory,
     UnitOfPressure,
@@ -25,7 +24,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import CONF_PM10, CONF_PM25
+from .const import CONF_PM10, CONF_PM25, MICROGRAMS_PER_CUBIC_METER
 from .coordinator import LWSConfigEntry, LWSCoordinator, LWSData
 from .engine.aqi import EU_LEVELS
 from .engine.meteo import PRESSURE_TREND_STATES
@@ -172,7 +171,7 @@ SENSORS: tuple[LWSSensorDescription, ...] = (
     LWSSensorDescription(
         key="pm25_forecast",
         device_class=SensorDeviceClass.PM25,
-        native_unit_of_measurement=CONCENTRATION_MICROGRAMS_PER_CUBIC_METER,
+        native_unit_of_measurement=MICROGRAMS_PER_CUBIC_METER,
         suggested_display_precision=1,
         value_fn=_pm25_next_24h,
         attrs_fn=_pm_forecast_attrs,

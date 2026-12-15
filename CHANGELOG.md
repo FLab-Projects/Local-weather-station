@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.6.0
+
+- **The Weather app** in the sidebar: the whole forecast on a full-page
+  living sky — two columns on a wide screen, one on a phone, and a station
+  switcher if you have several. Tap the temperature, any hour, any day or
+  any tile for details, in the spirit of a phone's weather app: a chart for
+  any of the next 7 days (the hours already measured and the forecast,
+  scrub with a finger or the mouse), a summary in plain words, how the day
+  compares with your station's own normal, what each value means — for
+  temperature, precipitation, feels like, humidity, dew point, pressure and
+  the barometer, air quality and wind. *Forecast quality* shows the model
+  and the real mean error of old forecasts after 1 h, 6 h, 1, 3 and 7 days.
+  Closes with Esc, works for non-admin users, follows the language and
+  units of Home Assistant. You can hide it from the sidebar like any
+  other panel.
+- **Larger, steadier type** in the card and the badge: Home Assistant's
+  own font and type scale (`--ha-font-*`), no thin weights, and bigger text
+  everywhere — your theme's font settings now apply to the card too.
+- **Fixed**: the warning about the deprecated constant
+  `CONCENTRATION_MICROGRAMS_PER_CUBIC_METER` (to be removed in Home
+  Assistant 2027.8) — PM sensors use `UnitOfDensity` now, with a fallback
+  for older versions.
+- Card options for embedding: `layout: panel` and `details: true` (see the
+  advanced guide).
+
 ## 0.5.0
 
 - **Interactions** for the card and the badge — the same section as in Home

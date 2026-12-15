@@ -395,7 +395,9 @@ async def test_card_is_served(hass: HomeAssistant, hass_client) -> None:
     body = await response.text()
     assert 'customElements.define("local-weather-card"' in body
     # a second setup (e.g. after a reload) must not fail on the already registered path
-    from custom_components.local_weather_station import _async_register_card
+    from custom_components.local_weather_station.frontend import (
+        async_setup_frontend as _async_register_card,
+    )
 
     await _async_register_card(hass)
 
@@ -407,8 +409,10 @@ async def test_restart_hint_and_fix_flow(hass: HomeAssistant) -> None:
     from homeassistant.helpers import issue_registry as ir
     from pytest_homeassistant_custom_component.common import async_mock_service
 
-    from custom_components.local_weather_station import _async_restart_hint
     from custom_components.local_weather_station.const import RESTART_ISSUE
+    from custom_components.local_weather_station.frontend import (
+        async_restart_hint as _async_restart_hint,
+    )
     from custom_components.local_weather_station.repairs import async_create_fix_flow
 
     registry = ir.async_get(hass)
@@ -432,3 +436,83 @@ async def test_restart_hint_and_fix_flow(hass: HomeAssistant) -> None:
     _async_restart_hint(hass)
     assert registry.async_get_issue(DOMAIN, RESTART_ISSUE) is None
     hass.set_state(CoreState.running)
+
+
+@pytest.mark.usefixtures("auto_enable_custom_integrations")
+async def test_websocket_api(hass: HomeAssistant, hass_ws_client) -> None:
+    """The sidebar app lists stations and gets the detail data over WebSocket."""
+    entry = await _setup(hass)
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id({"type": f"{DOMAIN}/stations"})
+    msg = await client.receive_json()
+    assert msg["success"]
+    stations = msg["result"]["stations"]
+    assert stations == [
+        {
+            "entry_id": entry.entry_id,
+            "title": entry.title,
+            "weather_entity": "weather.local_weather_station",
+        }
+    ]
+
+    await client.send_json_auto_id({"type": f"{DOMAIN}/details", "entry_id": entry.entry_id})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    details = msg["result"]
+    assert details["weather_entity"] == "weather.local_weather_station"
+    observed = details["observed"]
+    assert 40 <= len(observed) <= 50
+    assert observed[-1]["now"] is True
+    past = observed[0]
+    # station pressure in mmHg comes back as sea-level hPa, °C stays °C
+    assert 990 < past["pressure"] < 1040
+    assert -10 < past["temperature"] < 5
+    assert past["dew_point"] < past["temperature"]
+    assert [row["ts"] for row in observed] == sorted(row["ts"] for row in observed)
+    assert len(details["normals"]) == 8
+    assert details["normals"][0]["high"] >= details["normals"][0]["low"]
+    assert details["pm_forecast"]
+    assert "pm25" in details["pm_forecast"][0]
+    assert details["model"]["history_days"] > 50
+    assert details["barometer"]["zambretti"]
+    assert details["air"]["eu"]
+    assert details["sources"]["pm"] is True
+    assert set(details["learning"]) >= {"temperature", "humidity", "pressure"}
+
+    await client.send_json_auto_id({"type": f"{DOMAIN}/details", "entry_id": "nope"})
+    msg = await client.receive_json()
+    assert not msg["success"]
+    assert msg["error"]["code"] == "not_found"
+
+
+@pytest.mark.usefixtures("auto_enable_custom_integrations")
+async def test_panel_is_registered(hass: HomeAssistant, hass_client) -> None:
+    """With the frontend loaded the app gets a sidebar entry and its module is served."""
+    from unittest.mock import AsyncMock, patch
+
+    from homeassistant.setup import async_setup_component
+
+    from custom_components.local_weather_station.const import STATIC_URL
+
+    assert await async_setup_component(hass, "http", {})
+    hass.config.components.add("frontend")
+    with (
+        patch(
+            "homeassistant.components.panel_custom.async_register_panel", new=AsyncMock()
+        ) as register,
+        patch("homeassistant.components.frontend.add_extra_js_url") as add_js,
+    ):
+        assert await async_setup_component(hass, DOMAIN, {})
+    register.assert_awaited_once()
+    kwargs = register.call_args.kwargs
+    assert kwargs["frontend_url_path"] == "local-weather"
+    assert kwargs["webcomponent_name"] == "local-weather-panel"
+    assert kwargs["require_admin"] is False
+    assert kwargs["module_url"].startswith(f"{STATIC_URL}/local-weather-panel.js?v=")
+    assert add_js.call_args.args[1].startswith(f"{STATIC_URL}/local-weather-card.js?v=")
+
+    client = await hass_client()
+    response = await client.get(f"{STATIC_URL}/local-weather-panel.js")
+    assert response.status == 200
+    assert 'customElements.define("local-weather-panel"' in await response.text()

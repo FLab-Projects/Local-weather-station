@@ -5,6 +5,15 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Final
 
+try:  # Home Assistant 2026.x+: concentrations moved to UnitOfDensity
+    from homeassistant.const import UnitOfDensity
+
+    MICROGRAMS_PER_CUBIC_METER: Final = UnitOfDensity.MICROGRAMS_PER_CUBIC_METER
+except ImportError:  # older releases (the old constant is deprecated from 2026.x)
+    from homeassistant.const import CONCENTRATION_MICROGRAMS_PER_CUBIC_METER
+
+    MICROGRAMS_PER_CUBIC_METER: Final = CONCENTRATION_MICROGRAMS_PER_CUBIC_METER
+
 DOMAIN: Final = "local_weather_station"
 DEFAULT_NAME: Final = "Local Weather Station"
 MANUFACTURER: Final = "f1x6r"
@@ -52,6 +61,10 @@ STORAGE_VERSION: Final = 1
 
 DOCS_URL: Final = "https://github.com/FLab-Projects/Local-weather-station"
 
-VERSION: Final = "0.5.0"
-CARD_URL: Final = "/local_weather_station/local-weather-card.js"
+VERSION: Final = "0.6.0"
+STATIC_URL: Final = "/local_weather_station"
+CARD_URL: Final = f"{STATIC_URL}/local-weather-card.js"
+PANEL_URL_PATH: Final = "local-weather"
+PANEL_WEBCOMPONENT: Final = "local-weather-panel"
+PANEL_MODULE: Final = "local-weather-panel.js"
 RESTART_ISSUE: Final = "restart_required"

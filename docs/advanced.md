@@ -20,6 +20,7 @@ depth, performance and diagnostics.
   - [Forecast confidence](#forecast-confidence)
 - [Pressure, humidity and air quality formulas](#pressure-humidity-and-air-quality-formulas)
 - [The weather card](#the-weather-card)
+- [The Weather app](#the-weather-app)
 - [The weather badge](#the-weather-badge)
 - [Performance](#performance)
 - [Diagnostics](#diagnostics)
@@ -274,6 +275,13 @@ a build step, registered on every dashboard when the integration loads.
 | `animated` | `true` | The living sky |
 | `show_details` | `true` | Detail tiles |
 | `tap_action`, `hold_action`, `double_tap_action` | none | Standard [dashboard actions](https://www.home-assistant.io/dashboards/actions/): `more-info`, `navigate`, `url`, `perform-action`, `assist`… |
+| `layout` | `card` | `panel`: full-bleed, no rounded corners, two columns from 880 px — the look of the Weather app; good in a *Panel* view |
+| `details` | `false` | Every hour, day, tile and the big temperature become tappable and fire a bubbling `lws-detail` event `{kind, index}` — the app uses it to open its sheets |
+
+**Type.** The card uses Home Assistant's own typography tokens —
+`--ha-font-family-body` and the `--ha-font-size-*` / `--ha-font-weight-*`
+scale — so a theme that changes the font or its size changes the card too.
+No light (300) weights.
 
 **What it reads.** Forecasts come through Home Assistant's
 `weather/subscribe_forecast` subscription (hourly and daily), the current
@@ -301,6 +309,39 @@ the tab is hidden, honours `prefers-reduced-motion`, and `animated: false`
 draws one still frame (with snow caps when it snows). In a headless Chrome
 without a GPU the busiest scenes (downpour, snow) take about 10 % of one CPU
 core; a clear sky with clouds almost nothing.
+
+## The Weather app
+
+A sidebar panel (`/local-weather`, element `local-weather-panel`)
+registered with `panel_custom` when the integration loads, visible to all
+users. It embeds the card with `layout: panel` and `details: true` and adds
+a details sheet.
+
+**Data.** The forecast comes from the weather entity
+(`weather/subscribe_forecast`, hourly for 168 h and daily); the rest from
+two WebSocket commands of the integration:
+
+| Command | Returns |
+|---|---|
+| `local_weather_station/stations` | The loaded stations: `entry_id`, `title`, `weather_entity` |
+| `local_weather_station/details` (`entry_id`) | `observed`: the last 48 hours from long-term statistics (hourly means of temperature, humidity, sea-level pressure, dew point, PM, plus a `now` row); `normals`: your station's climatological high, low and humidity for today and the next 7 days; `pm_forecast`; `learning`: mean absolute error per variable and lead time with sample counts; `model`, `barometer`, `air`, `sources` |
+
+`details` reads at most 48 hours of statistics and reuses the model the
+coordinator already built, so it stays light even on a HA Green. The app refreshes it every 5 minutes while it is open
+and visible. Observed values are converted from metric to the units of the
+weather entity in the browser (°F; inHg, mmHg, kPa…).
+
+**The sheet.** A 7-day picker and metric chips; an SVG chart of the
+selected day (0–24 h in Home Assistant's time zone): measured hours thinner
+and dimmer, the forecast brighter, a dashed line at *now*, condition icons
+every 3 hours; pointer and touch scrubbing. Summaries are generated from
+the series: extremes and their time, the difference from the normal,
+the window where the chance of precipitation is ≥ 50 %, the average
+difference between "feels like" and the temperature, dew-point comfort
+bands (< 10, 10–16, 16–20, ≥ 20 °C). *Forecast quality* shows the `learning`
+table for 1 h, 6 h, 1, 3 and 7 days. The sheet is a dialog (`aria-modal`),
+closes on *Esc* or a tap outside, and skips its animations under *Reduce
+motion*.
 
 ## The weather badge
 

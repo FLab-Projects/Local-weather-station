@@ -3,7 +3,9 @@
   "name": "Local Weather Station",
   "after_dependencies": [
     "frontend",
-    "http"
+    "http",
+    "panel_custom",
+    "websocket_api"
   ],
   "codeowners": [
     "@FLab-Projects"
@@ -17,5 +19,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/FLab-Projects/Local-weather-station/issues",
   "requirements": [],
-  "version": "0.5.0"
+  "version": "0.6.0"
 }

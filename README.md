@@ -50,6 +50,9 @@ nothing leaves your network.
   splashes on the panels, snow that piles up on them, rolling fog,
   lightning, stars at night. It loads by itself and works with any weather
   entity.
+- 📱 **A Weather app in the sidebar** — the forecast on a full page; tap
+  any hour, day or tile for a chart of the day, a summary in plain words,
+  your station's normals and how accurate the forecast has really been.
 - 💊 **A weather badge** for the top of a dashboard — a tiny living sky with
   the temperature and today's high and low, the chance of rain, the
   condition or "feels like".
@@ -122,6 +125,46 @@ forecast, chance of rain, forecast confidence, air quality), **diagnostics**
 The full list is in the [advanced guide](docs/advanced.md#entities).
 
 ## 🎛️ Everyday use
+
+### The Weather app
+
+After setup, **Weather** appears in the sidebar — no dashboard to build.
+It shows the forecast on a full-page living sky: the current weather, the
+next 24 hours, 7 days and the detail tiles, in two columns on a wide
+screen and in one on a phone. With several stations, switch between them
+in the top-right corner.
+
+<p align="center">
+  <img src="images/app-en.webp" alt="The Weather app: a full-page sky with the forecast, the hourly strip, 7 days and detail tiles" width="900">
+</p>
+
+**Tap anything for details** — the big temperature, an hour, a day or a
+tile. A sheet opens with:
+
+- **a chart of the day** for any of the next 7 days: the hours your station
+  has already measured and the forecast for the rest, with weather icons
+  along the top; drag a finger or the mouse along it for exact values;
+- **a summary in plain words** — when it will be warmest and coldest, how
+  the day compares with **your station's own normal** for the date, when
+  precipitation is likely, how humid it will feel;
+- **what it means** — a short explanation of each value;
+- metrics to switch between: temperature, precipitation, feels like,
+  humidity, dew point, pressure with the barometer's forecast, air quality
+  (with PM sensors) and wind (with a wind sensor);
+- **Forecast quality** — the model's state, history depth, the number of
+  similar past situations, and the **real mean error** of old forecasts
+  after 1 hour, 6 hours, 1, 3 and 7 days.
+
+<p align="center">
+  <img src="images/app-detail-en.webp" alt="The details sheet: today's temperature chart with the measured hours and the forecast, the normal for the date and a summary" width="760">
+  &nbsp;
+  <img src="images/app-phone-en.webp" alt="On a phone: the chance of precipitation by hour for tomorrow" width="230">
+</p>
+
+The app is available to every user (not only admins), follows the
+language and units of Home Assistant, and closes with *Esc*. Don't need
+it? Hide it like any sidebar item: long-press the *Home Assistant* title
+at the top of the sidebar.
 
 ### The weather card
 
@@ -366,6 +409,16 @@ That is normal for a young station: with little history the "climatology"
 is simply what the last weeks looked like, and the analog search has few
 situations to compare with. Look at *Model status* and *History depth* on
 the device page; the forecast sharpens over the first months by itself.
+
+</details>
+
+<details>
+<summary><b>The Weather app is not in the sidebar</b></summary>
+
+It appears as soon as the integration is set up. If it doesn't, reload the
+browser page; in the companion app, reset the frontend cache. Check that it
+isn't hidden: long-press the *Home Assistant* title in the sidebar to see
+hidden items.
 
 </details>
 
