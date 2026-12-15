@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.1
+
+- **Fixed**: the Weather app opened as an empty page. Current Home Assistant
+  places custom panels in a container without a height, and the app took
+  "100 % of nothing". It now sizes itself to the screen (minus the safe
+  areas on phones). If the app ever fails to start, it says why instead of
+  showing a blank page.
+- **The hourly strip's scrollbar** no longer sits there all the time: a thin
+  bar appears while you scroll (or move the mouse over the strip, so it can
+  be dragged) and fades out after a second of inactivity. The strip also
+  keeps its position when the card refreshes instead of jumping back to
+  "Now".
+
 ## 0.6.0
 
 - **The Weather app** in the sidebar: the whole forecast on a full-page

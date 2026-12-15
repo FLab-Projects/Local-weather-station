@@ -9,7 +9,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-const CARD_VERSION = "0.6.0";
+const CARD_VERSION = "0.6.1";
 
 const I18N = {
   en: {
@@ -432,7 +432,7 @@ const STYLE = `
   }
   .sky { position: absolute; inset: 0; z-index: -1; transition: background 1.2s ease; }
   /* the sidebar app: a full-page sky, two columns on wide screens */
-  ha-card.panel-layout { border-radius: 0; box-shadow: none; border: none; min-height: 100vh; min-height: 100dvh; container-type: inline-size; }
+  ha-card.panel-layout { border-radius: 0; box-shadow: none; border: none; min-height: var(--lws-panel-height, 100vh); container-type: inline-size; }
   .panel-layout .content { max-width: 1120px; margin: 0 auto; padding: calc(var(--header-height, 56px) + 8px) 16px calc(32px + env(safe-area-inset-bottom)); gap: 16px; }
   .panel-layout .temp { font-size: calc(112px * var(--ha-font-size-scale, 1)); }
   .panel-layout .hero { padding: 12px 0 8px; }
@@ -506,8 +506,17 @@ const STYLE = `
   .dark-ui .panel { background: rgba(0,0,0,.16); }
   .title { font-size: var(--lws-s); font-weight: var(--lws-medium); text-transform: uppercase; letter-spacing: .06em; opacity: .8; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.18); margin-bottom: 6px; display: flex; gap: 6px; align-items: center; }
   .title ha-icon { --mdc-icon-size: 16px; }
-  .hours { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-  .hours::-webkit-scrollbar { display: none; }
+  /* The system scrollbar is hidden everywhere; a thin bar of our own shows up
+     while the strip is scrolled (or a mouse moves over it) and fades out. */
+  .hscroll { position: relative; }
+  .hours { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; padding-bottom: 10px; overscroll-behavior-x: contain; }
+  .hours::-webkit-scrollbar { display: none; width: 0; height: 0; background: transparent; }
+  .sbar { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; opacity: 0; pointer-events: none; transition: opacity .4s ease .1s; }
+  .sbar.on { opacity: 1; pointer-events: auto; transition-delay: 0s; transition-duration: .15s; }
+  .sbar .thumb { position: absolute; top: 2px; height: 4px; min-width: 24px; border-radius: 3px; background: rgba(255,255,255,.5); cursor: grab; touch-action: none;
+    transition: top .15s ease, height .15s ease, background .15s ease; box-shadow: 0 0 2px rgba(0,0,0,.15); }
+  .sbar:hover .thumb, .sbar .thumb.drag { top: 1px; height: 6px; background: rgba(255,255,255,.75); }
+  .sbar .thumb.drag { cursor: grabbing; }
   .hour { flex: 0 0 58px; display: grid; justify-items: center; gap: 6px; font-size: var(--lws-l); }
   .hour .t { font-size: var(--lws-m); font-weight: var(--lws-medium); opacity: .88; }
   .hour .v { font-weight: var(--lws-medium); }
@@ -800,10 +809,90 @@ class LocalWeatherCard extends HTMLElement {
     const night = this._isNight();
     const condition = stateObj.state;
     this._applySky(condition, night);
+    // keep the hourly strip where the user scrolled it across re-renders
+    const scrolled = this._el.content.querySelector(".hours")?.scrollLeft || 0;
     this._el.content.innerHTML = this._renderContent(stateObj, night);
+    const hours = this._el.content.querySelector(".hours");
+    if (hours) {
+      hours.scrollLeft = scrolled;
+      this._bindScrollbar(hours, scrolled > 0);
+    }
     this._measurePanels();
     this._syncRunning();
     if (!this._raf) this._drawFrame(performance.now(), 0);
+  }
+
+  // A scrollbar that only appears while there is something going on.
+  _bindScrollbar(strip, restored) {
+    const bar = strip.parentElement.querySelector(".sbar");
+    const thumb = bar?.querySelector(".thumb");
+    if (!thumb) return;
+    let hideTimer = null;
+    let drag = null;
+    const place = () => {
+      const visible = strip.clientWidth;
+      const total = strip.scrollWidth;
+      if (total <= visible + 1) return false;
+      const track = bar.clientWidth;
+      const width = Math.max(24, (visible / total) * track);
+      const left = (strip.scrollLeft / (total - visible)) * (track - width);
+      thumb.style.width = `${width}px`;
+      thumb.style.transform = `translateX(${left}px)`;
+      return true;
+    };
+    const show = () => {
+      if (!place()) return;
+      bar.classList.add("on");
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        if (!drag && !bar.matches(":hover")) bar.classList.remove("on");
+      }, 1200);
+    };
+    // restoring the position after a re-render is not the user's scrolling
+    let quiet = restored;
+    strip.addEventListener(
+      "scroll",
+      () => {
+        if (quiet) quiet = false;
+        else show();
+      },
+      { passive: true },
+    );
+    // a mouse moving over the strip counts as activity, so the bar can be grabbed;
+    // touch and pen just scroll
+    strip.parentElement.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse") show();
+    });
+    bar.addEventListener("pointerleave", show);
+    thumb.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      drag = { x: e.clientX, left: strip.scrollLeft };
+      thumb.classList.add("drag");
+      thumb.setPointerCapture?.(e.pointerId);
+    });
+    thumb.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const track = bar.clientWidth - thumb.offsetWidth;
+      const range = strip.scrollWidth - strip.clientWidth;
+      if (track > 0) strip.scrollLeft = drag.left + ((e.clientX - drag.x) / track) * range;
+    });
+    const end = () => {
+      if (!drag) return;
+      drag = null;
+      thumb.classList.remove("drag");
+      show();
+    };
+    thumb.addEventListener("pointerup", end);
+    thumb.addEventListener("pointercancel", end);
+    // a click on the track pages the strip
+    bar.addEventListener("pointerdown", (e) => {
+      if (e.target !== bar) return;
+      const rect = thumb.getBoundingClientRect();
+      strip.scrollBy({ left: (e.clientX < rect.left ? -1 : 1) * strip.clientWidth * 0.8, behavior: "smooth" });
+    });
+    // taps and actions on the bar must not reach the card
+    for (const type of ["click", "pointerup"]) bar.addEventListener(type, (e) => e.stopPropagation());
   }
 
   _renderContent(stateObj, night) {
@@ -844,7 +933,7 @@ class LocalWeatherCard extends HTMLElement {
           `<div class="hour" data-detail="hour" data-index="${index}"><div class="t">${esc(fmt.format(d))}</div><ha-icon class="${!n && f.condition === "sunny" ? "sun-ico" : ""}" icon="${this._icon(f.condition, n)}"></ha-icon><div class="pop">${pop}</div><div class="v">${round(f.temperature)}°</div></div>`,
         );
       }
-      html += `<div class="panel" data-k="hourly"><div class="title"><ha-icon icon="mdi:clock-outline"></ha-icon>${esc(t.hourly)}</div><div class="hours">${items.join("")}</div></div>`;
+      html += `<div class="panel" data-k="hourly"><div class="title"><ha-icon icon="mdi:clock-outline"></ha-icon>${esc(t.hourly)}</div><div class="hscroll"><div class="hours">${items.join("")}</div><div class="sbar" aria-hidden="true"><div class="thumb"></div></div></div></div>`;
     }
 
     const dCount = Math.min(Number(this._config.daily_count) || 0, daily.length);

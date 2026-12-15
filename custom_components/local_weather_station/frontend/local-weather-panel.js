@@ -21,6 +21,7 @@ const T = {
   en: {
     title: "Weather",
     noStations: "No weather station yet.",
+    failed: "The weather app could not start.",
     addStation: "Add one in Settings → Devices & services → Local Weather Station.",
     open: "Open settings",
     close: "Close",
@@ -124,6 +125,7 @@ const T = {
   ru: {
     title: "Погода",
     noStations: "Метеостанций пока нет.",
+    failed: "Не удалось запустить приложение погоды.",
     addStation: "Добавьте её в Настройки → Устройства и службы → Local Weather Station.",
     open: "Открыть настройки",
     close: "Закрыть",
@@ -307,7 +309,13 @@ const FONT = `
 `;
 
 const PANEL_STYLE = `
-  :host { display: block; height: 100%; position: relative; background: #1d3557; ${FONT} }
+  /* Home Assistant wraps the panel in a block without a height (and pads it
+     for the safe areas), so take the viewport height ourselves. */
+  :host {
+    display: block; position: relative; background: #1d3557; ${FONT}
+    height: calc(100vh - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px));
+    height: calc(100dvh - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px));
+  }
   .toolbar {
     position: absolute; top: 0; left: 0; right: 0; z-index: 2; height: var(--header-height, 56px);
     display: flex; align-items: center; gap: 8px; padding: 0 12px; color: #fff; pointer-events: none;
@@ -325,7 +333,11 @@ const PANEL_STYLE = `
   }
   select option { color: #000; }
   .scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
-  local-weather-card { display: block; min-height: 100%; }
+  local-weather-card {
+    display: block;
+    --lws-panel-height: calc(100vh - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px));
+    --lws-panel-height: calc(100dvh - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px));
+  }
   .empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 12px; color: #fff; padding: 24px;
     background: linear-gradient(180deg, #2b6fd6, #62b4f0); }
   .empty .big { font-size: var(--ha-font-size-2xl, 24px); font-weight: var(--ha-font-weight-medium, 500); }
@@ -1100,6 +1112,18 @@ class LocalWeatherPanel extends HTMLElement {
   async _start() {
     if (this._started || !this.isConnected) return;
     this._started = true;
+    try {
+      await this._load();
+    } catch (err) {
+      // never leave an empty page: say what went wrong
+      console.error("Local Weather Station app:", err);
+      this.shadowRoot.innerHTML = `<style>${PANEL_STYLE}</style><div class="toolbar"></div>
+        <div class="empty"><div class="big">${esc(T[this._lang].failed)}</div><div class="sub">${esc(err?.message || err)}</div></div>`;
+      this._mountMenu();
+    }
+  }
+
+  async _load() {
     // The card is loaded on every page already; make sure of it here too.
     const version = this._panel?.config?.asset_version;
     if (!customElements.get("local-weather-card")) {

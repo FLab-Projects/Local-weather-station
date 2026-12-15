@@ -61,7 +61,7 @@ STORAGE_VERSION: Final = 1
 
 DOCS_URL: Final = "https://github.com/FLab-Projects/Local-weather-station"
 
-VERSION: Final = "0.6.0"
+VERSION: Final = "0.6.1"
 STATIC_URL: Final = "/local_weather_station"
 CARD_URL: Final = f"{STATIC_URL}/local-weather-card.js"
 PANEL_URL_PATH: Final = "local-weather"
