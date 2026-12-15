@@ -45,7 +45,9 @@ def test_forecast_with_history_follows_diurnal_cycle():
     now = datetime(2026, 7, 15, 6, 0, tzinfo=TZ).timestamp()
     start = int(now) // HOUR * HOUR - 40 * 24 * HOUR
     raw = {
-        "temp": [], "rh": [], "pressure": [],
+        "temp": [],
+        "rh": [],
+        "pressure": [],
     }
     for i in range(40 * 24):
         ts = start + i * HOUR

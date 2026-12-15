@@ -19,9 +19,7 @@ VARS: tuple[str, ...] = ("temp", "rh", "slp", "wet", "pm1", "pm25", "pm10")
 
 CLIM_WINDOW_DAYS = 30  # half-width of the seasonal window
 CLIM_SIGMA_DAYS = 10.0
-_CLIM_WEIGHTS = [
-    math.exp(-0.5 * (d / CLIM_SIGMA_DAYS) ** 2) for d in range(CLIM_WINDOW_DAYS + 1)
-]
+_CLIM_WEIGHTS = [math.exp(-0.5 * (d / CLIM_SIGMA_DAYS) ** 2) for d in range(CLIM_WINDOW_DAYS + 1)]
 
 ANALOG_COUNT = 25
 ANALOG_HORIZON = 72
@@ -118,7 +116,13 @@ class History:
                 if 0 <= idx < count:
                     target[idx] = float(value)
 
-        for key, var in (("temp", "temp"), ("rh", "rh"), ("pm1", "pm1"), ("pm25", "pm25"), ("pm10", "pm10")):
+        for key, var in (
+            ("temp", "temp"),
+            ("rh", "rh"),
+            ("pm1", "pm1"),
+            ("pm25", "pm25"),
+            ("pm10", "pm10"),
+        ):
             if key in raw:
                 fill(hist.data[var], raw[key])
 
@@ -159,7 +163,9 @@ class History:
                 if rh[i] is None:
                     continue
                 d3 = hist.change(slp, i, 3)
-                wet[i] = 1.0 if rh[i] >= 97 or (rh[i] >= 93 and d3 is not None and d3 <= -0.3) else 0.0
+                wet[i] = (
+                    1.0 if rh[i] >= 97 or (rh[i] >= 93 and d3 is not None and d3 <= -0.3) else 0.0
+                )
             hist.wet_source = "humidity_proxy"
 
         for i in range(count):
@@ -175,7 +181,9 @@ class History:
         for hour in range(24):
             row: dict[str, float | None] = {}
             for var in VARS:
-                vals = [self.data[var][i] for i in self.by_hour[hour] if self.data[var][i] is not None]
+                vals = [
+                    self.data[var][i] for i in self.by_hour[hour] if self.data[var][i] is not None
+                ]
                 row[var] = sum(vals) / len(vals) if vals else None
             means.append(row)
         self._hour_means = means

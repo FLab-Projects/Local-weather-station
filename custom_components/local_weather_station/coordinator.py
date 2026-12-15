@@ -17,17 +17,24 @@ from homeassistant.components.recorder.statistics import statistics_during_perio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_UNIT_OF_MEASUREMENT,
-    SUN_EVENT_SUNRISE,
-    SUN_EVENT_SUNSET,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
+    SUN_EVENT_SUNRISE,
+    SUN_EVENT_SUNSET,
     UnitOfLength,
     UnitOfPressure,
     UnitOfSpeed,
     UnitOfTemperature,
     UnitOfVolumetricFlux,
 )
-from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, State, callback
+from homeassistant.core import (
+    CALLBACK_TYPE,
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
@@ -87,12 +94,43 @@ type LWSConfigEntry = ConfigEntry[LWSCoordinator]
 _CARDINALS = {
     name: idx * 22.5
     for idx, name in enumerate(
-        ("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
+        (
+            "N",
+            "NNE",
+            "NE",
+            "ENE",
+            "E",
+            "ESE",
+            "SE",
+            "SSE",
+            "S",
+            "SSW",
+            "SW",
+            "WSW",
+            "W",
+            "WNW",
+            "NW",
+            "NNW",
+        )
     )
 }
 _CARDINALS_RU = {
-    "С": 0, "ССВ": 22.5, "СВ": 45, "ВСВ": 67.5, "В": 90, "ВЮВ": 112.5, "ЮВ": 135, "ЮЮВ": 157.5,
-    "Ю": 180, "ЮЮЗ": 202.5, "ЮЗ": 225, "ЗЮЗ": 247.5, "З": 270, "ЗСЗ": 292.5, "СЗ": 315, "ССЗ": 337.5,
+    "С": 0,
+    "ССВ": 22.5,
+    "СВ": 45,
+    "ВСВ": 67.5,
+    "В": 90,
+    "ВЮВ": 112.5,
+    "ЮВ": 135,
+    "ЮЮВ": 157.5,
+    "Ю": 180,
+    "ЮЮЗ": 202.5,
+    "ЮЗ": 225,
+    "ЗЮЗ": 247.5,
+    "З": 270,
+    "ЗСЗ": 292.5,
+    "СЗ": 315,
+    "ССЗ": 337.5,
 }
 
 
@@ -142,7 +180,9 @@ class LWSCoordinator(DataUpdateCoordinator[LWSData]):
             update_interval=UPDATE_INTERVAL,
             always_update=True,
         )
-        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
+        self._store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
+        )
         self.learner = Learner()
         self.history: History | None = None
         self._history_built: float | None = None
@@ -301,7 +341,7 @@ class LWSCoordinator(DataUpdateCoordinator[LWSData]):
         return value > 0.05
 
     async def _async_seed_buffers(self) -> None:
-        """Pre-fill the pressure buffer from the recorder so the tendency works right after start."""
+        """Pre-fill the pressure buffer from the recorder so the tendency works at once."""
         start = dt_util.utcnow() - timedelta(hours=PRESSURE_BUFFER_HOURS)
         for key, target in ((CONF_PRESSURE, "pressure"), (CONF_PRECIPITATION, "rain")):
             entity_id = self._sources_snapshot.get(key)
@@ -311,7 +351,7 @@ class LWSCoordinator(DataUpdateCoordinator[LWSData]):
                 states = await get_instance(self.hass).async_add_executor_job(
                     partial(state_changes_during_period, self.hass, start, None, entity_id)
                 )
-            except Exception:  # noqa: BLE001 - the recorder may still be starting
+            except Exception:
                 _LOGGER.debug("Could not read recorder history for %s", entity_id, exc_info=True)
                 continue
             for state in states.get(entity_id, []):
@@ -455,16 +495,21 @@ class LWSCoordinator(DataUpdateCoordinator[LWSData]):
         rh = self._read(CONF_HUMIDITY)
         station = self._read(CONF_PRESSURE, PressureConverter, UnitOfPressure.HPA)
         if temp is None and rh is None and station is None and self.data is None:
-            raise UpdateFailed("The station's temperature, humidity and pressure are all unavailable")
+            raise UpdateFailed(
+                "The station's temperature, humidity and pressure are all unavailable"
+            )
 
         if (
-            self.history is None and self._history_built is None
+            (self.history is None and self._history_built is None)
             or self._rebuild_requested
-            or (self._history_built is not None and now_ts - self._history_built >= MODEL_REBUILD_INTERVAL.total_seconds())
+            or (
+                self._history_built is not None
+                and now_ts - self._history_built >= MODEL_REBUILD_INTERVAL.total_seconds()
+            )
         ):
             try:
                 await self._async_build_history()
-            except Exception:  # noqa: BLE001 - keep forecasting with the old model
+            except Exception:
                 _LOGGER.exception("Failed to rebuild the forecast model from statistics")
                 self._history_built = now_ts
                 self._rebuild_requested = False
@@ -563,7 +608,9 @@ class LWSCoordinator(DataUpdateCoordinator[LWSData]):
         bias_table: dict[tuple[str, int], float] = {}
         if self.self_correction:
             bias_table = {
-                (var, lead): self.learner.bias(var, lead) for var in LEARN_VARS for lead in range(1, 169)
+                (var, lead): self.learner.bias(var, lead)
+                for var in LEARN_VARS
+                for lead in range(1, 169)
             }
 
         def bias(var: str, lead: int) -> float:
@@ -617,9 +664,14 @@ def _state_value(state: State | None, converter=None, unit: str | None = None) -
     if value is None:
         return None
     source_unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
-    if converter is not None and unit and source_unit and source_unit != unit:
-        if source_unit in converter.VALID_UNITS:
-            value = converter.convert(value, source_unit, unit)
+    if (
+        converter is not None
+        and unit
+        and source_unit
+        and source_unit != unit
+        and source_unit in converter.VALID_UNITS
+    ):
+        value = converter.convert(value, source_unit, unit)
     return value
 
 

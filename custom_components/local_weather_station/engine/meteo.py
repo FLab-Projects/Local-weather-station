@@ -63,7 +63,7 @@ def linear_slope_per_hour(samples: list[tuple[float, float]]) -> float | None:
     sxx = sum((x - mx) ** 2 for x in xs)
     if sxx <= 0:
         return None
-    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys, strict=False))
     return sxy / sxx
 
 

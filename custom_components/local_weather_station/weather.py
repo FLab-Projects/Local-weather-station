@@ -40,7 +40,9 @@ class LWSWeather(SingleCoordinatorWeatherEntity[LWSCoordinator]):
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_native_pressure_unit = UnitOfPressure.HPA
     _attr_native_wind_speed_unit = UnitOfSpeed.METERS_PER_SECOND
-    _attr_supported_features = WeatherEntityFeature.FORECAST_DAILY | WeatherEntityFeature.FORECAST_HOURLY
+    _attr_supported_features = (
+        WeatherEntityFeature.FORECAST_DAILY | WeatherEntityFeature.FORECAST_HOURLY
+    )
 
     def __init__(self, coordinator: LWSCoordinator) -> None:
         super().__init__(coordinator)
@@ -86,7 +88,10 @@ class LWSWeather(SingleCoordinatorWeatherEntity[LWSCoordinator]):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         data = self.coordinator.data
-        attrs: dict[str, Any] = {"model_status": data.model_status, "history_days": data.history_days}
+        attrs: dict[str, Any] = {
+            "model_status": data.model_status,
+            "history_days": data.history_days,
+        }
         if data.zambretti is not None:
             attrs["zambretti"] = data.zambretti.key
             attrs["zambretti_letter"] = data.zambretti.letter

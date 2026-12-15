@@ -8,8 +8,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import voluptuous as vol
-
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_NAME, PERCENTAGE, STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -21,6 +19,7 @@ from homeassistant.util.unit_conversion import (
     SpeedConverter,
     TemperatureConverter,
 )
+import voluptuous as vol
 
 from .const import (
     CONF_ALTITUDE,
@@ -59,7 +58,10 @@ _DEVICE_CLASSES: dict[str, list[str] | None] = {
     CONF_PM10: [SensorDeviceClass.PM10],
     CONF_WIND_SPEED: [SensorDeviceClass.WIND_SPEED],
     CONF_WIND_BEARING: None,  # degrees or compass text, often without a device class
-    CONF_PRECIPITATION: [SensorDeviceClass.PRECIPITATION, SensorDeviceClass.PRECIPITATION_INTENSITY],
+    CONF_PRECIPITATION: [
+        SensorDeviceClass.PRECIPITATION,
+        SensorDeviceClass.PRECIPITATION_INTENSITY,
+    ],
 }
 
 _PM_UNITS = {None, "µg/m³", "μg/m³", "ug/m3", "µg/m3", "μg/m3"}
@@ -93,16 +95,22 @@ def _sources_schema(current: dict[str, Any], filtered: bool) -> vol.Schema:
         marker = vol.Required(key, default=current[key]) if current.get(key) else vol.Required(key)
         schema[marker] = _entity_selector(key, filtered)
     for key in OPTIONAL_SOURCES:
-        schema[vol.Optional(key, description={"suggested_value": current.get(key)})] = _entity_selector(
-            key, filtered
+        schema[vol.Optional(key, description={"suggested_value": current.get(key)})] = (
+            _entity_selector(key, filtered)
         )
     return vol.Schema(schema)
 
 
-def _settings_schema(current: dict[str, Any], default_altitude: float, with_correction: bool) -> vol.Schema:
+def _settings_schema(
+    current: dict[str, Any], default_altitude: float, with_correction: bool
+) -> vol.Schema:
     schema: dict[Any, Any] = {
-        vol.Required(CONF_ALTITUDE, default=current.get(CONF_ALTITUDE, default_altitude)): selector.NumberSelector(
-            selector.NumberSelectorConfig(min=-500, max=6000, step=1, unit_of_measurement="m", mode="box")
+        vol.Required(
+            CONF_ALTITUDE, default=current.get(CONF_ALTITUDE, default_altitude)
+        ): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=-500, max=6000, step=1, unit_of_measurement="m", mode="box"
+            )
         ),
         vol.Required(
             CONF_PRESSURE_IS_SEA_LEVEL, default=current.get(CONF_PRESSURE_IS_SEA_LEVEL, False)
@@ -111,14 +119,18 @@ def _settings_schema(current: dict[str, Any], default_altitude: float, with_corr
             CONF_HISTORY_DAYS, default=current.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS)
         ): selector.NumberSelector(
             selector.NumberSelectorConfig(
-                min=MIN_HISTORY_DAYS, max=MAX_HISTORY_DAYS, step=1, unit_of_measurement="d", mode="box"
+                min=MIN_HISTORY_DAYS,
+                max=MAX_HISTORY_DAYS,
+                step=1,
+                unit_of_measurement="d",
+                mode="box",
             )
         ),
     }
     if with_correction:
-        schema[vol.Required(CONF_SELF_CORRECTION, default=current.get(CONF_SELF_CORRECTION, True))] = (
-            selector.BooleanSelector()
-        )
+        schema[
+            vol.Required(CONF_SELF_CORRECTION, default=current.get(CONF_SELF_CORRECTION, True))
+        ] = selector.BooleanSelector()
     return vol.Schema(schema)
 
 
@@ -188,12 +200,16 @@ class LWSConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {
                     vol.Required(CONF_NAME, default=DEFAULT_NAME): selector.TextSelector(),
-                    vol.Required(CONF_FILTER_DEVICE_CLASS, default=True): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_FILTER_DEVICE_CLASS, default=True
+                    ): selector.BooleanSelector(),
                 }
             ),
         )
 
-    async def async_step_sources(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_sources(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             errors = validate_sources(self.hass, user_input)
@@ -208,14 +224,18 @@ class LWSConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         if user_input is not None:
             options = _clean_settings(user_input)
             options[CONF_SELF_CORRECTION] = True
             return self.async_create_entry(title=self._name, data=self._sources, options=options)
         return self.async_show_form(
             step_id="settings",
-            data_schema=_settings_schema({}, float(self.hass.config.elevation or 0), with_correction=False),
+            data_schema=_settings_schema(
+                {}, float(self.hass.config.elevation or 0), with_correction=False
+            ),
         )
 
 
@@ -230,13 +250,19 @@ class LWSOptionsFlow(OptionsFlow):
         return {**self.config_entry.data, **self.config_entry.options}
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="init", menu_options=["sources", "sources_all", "settings"])
+        return self.async_show_menu(
+            step_id="init", menu_options=["sources", "sources_all", "settings"]
+        )
 
-    async def async_step_sources_all(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_sources_all(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         self._filtered = False
         return await self.async_step_sources()
 
-    async def async_step_sources(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_sources(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             errors = validate_sources(self.hass, user_input)
@@ -250,7 +276,9 @@ class LWSOptionsFlow(OptionsFlow):
             errors=errors,
         )
 
-    async def async_step_settings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         if user_input is not None:
             options = dict(self.config_entry.options)
             options.update(_clean_settings(user_input))

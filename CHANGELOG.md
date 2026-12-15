@@ -1,0 +1,48 @@
+# Changelog
+
+## 0.3.0
+
+- **The sky touches the card**: about a third of the raindrops fly "closer"
+  and burst against the top edges of the glass panels with a few droplets
+  and a small ring; snowflakes settle on them in soft, lumpy caps that slide
+  off the rounded corners, grow over a few minutes and melt when the snow
+  stops. A card opened mid-snowfall already has some snow on it, and with
+  animation off the caps are drawn still.
+- **Fixed**: a raindrop reaching the bottom of the card could draw a long
+  streak across it for one frame.
+- **A brand icon** in `brand/` — shown by Home Assistant 2026.3+ and HACS,
+  no separate brands repository needed.
+- **BSD 3-Clause** license.
+- **Documentation** in the style of our other projects: README with quick
+  start and troubleshooting, an advanced guide with every constant of the
+  engine, contributing guide, issue templates, animated previews — in
+  English and Russian.
+- **Releases** are built by a workflow that stamps the version and attaches
+  `local_weather_station.zip`; the card's cache key follows the manifest
+  version, so browsers pick up a new card after an update.
+- Code checked with ruff.
+
+## 0.2.0
+
+- **Any sensors**: a setup step to show all sensors (for MQTT and template
+  sensors without a device class), checks for numbers, units and
+  duplicates, and an options menu to change sensors or settings later.
+- **Any units**: °F, inHg, mmHg, inches of rain, compass-point wind
+  directions; error and pressure-change sensors follow your unit system.
+- **Repairs**: a clear notice when a sensor keeps no long-term statistics.
+- Sensors of removed sources (e.g. PM) disappear by themselves.
+- **The weather card** `custom:local-weather-card` — a living sky with
+  drifting clouds, rain, snow, fog, lightning and stars; hourly and daily
+  forecasts and detail tiles; loads by itself, works with any weather
+  entity, with a visual editor.
+- English README, Russian README, CI (hassfest, HACS, tests).
+
+## 0.1.0
+
+- First version: a fully local 7-day forecast from a single weather station
+  — the Zambretti barometer, an analog ensemble over the station's history,
+  decaying anomalies over its own climatology, and hourly self-correction.
+- Weather entity with hourly and daily forecasts; derived sensors (dew
+  point, feels like, absolute humidity, sea-level pressure, pressure trend,
+  chance of rain, forecast confidence); air quality from PM sensors;
+  diagnostics and configuration entities.

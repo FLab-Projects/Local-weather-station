@@ -1,5 +1,7 @@
 {
   "name": "Local Weather Station",
+  "homeassistant": "2025.2.0",
   "render_readme": true,
-  "homeassistant": "2025.2.0"
+  "zip_release": true,
+  "filename": "local_weather_station.zip"
 }

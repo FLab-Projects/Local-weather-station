@@ -1,0 +1,19 @@
+name: Feature request
+description: An idea for the forecast, the sensors or the card
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why — what would it help you with?
+  - type: input
+    id: station
+    attributes:
+      label: Your station (optional)
+      description: The sensors you have, if it matters for the idea

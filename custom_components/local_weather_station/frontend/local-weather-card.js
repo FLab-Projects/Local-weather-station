@@ -1063,11 +1063,13 @@ class LocalWeatherCard extends HTMLElement {
           p.x = Math.random() * c.width;
           if (p.near) this._aim(p, 0.12);
         }
+        // Use the drop's position after a possible respawn, or the streak would join
+        // the bottom of the card to its new spot at the top for one frame.
         ctx.strokeStyle = `rgba(210,230,255,${p.a})`;
         ctx.lineWidth = (p.near ? 1.4 : 1) * dpr;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
-        ctx.lineTo(tx, tip);
+        ctx.lineTo(p.x + p.l * 0.12, p.y + p.l);
         ctx.stroke();
       } else if (p.k === "s") {
         const bottomBefore = p.y + p.r;

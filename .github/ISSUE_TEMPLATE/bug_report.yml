@@ -1,0 +1,36 @@
+name: Bug report
+description: Something does not work as described
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Integration version, Home Assistant version, browser (for the card)
+      placeholder: 0.3.0, HA 2026.11.3, Safari 19
+    validations:
+      required: true
+  - type: input
+    id: station
+    attributes:
+      label: Station
+      description: Sensors and how they reach Home Assistant, how long the station has run
+      placeholder: BME280 + PMS5003 on ESPHome, 8 months of history
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics and log
+      description: >-
+        Device page → ⋮ → Download diagnostics. For a log, add
+        `logger: logs: custom_components.local_weather_station: debug`, reproduce, and paste the relevant lines.
+      render: text

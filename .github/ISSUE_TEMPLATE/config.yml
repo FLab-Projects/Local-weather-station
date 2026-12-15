@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Advanced guide
+    url: https://github.com/FLab-Projects/Local-weather-station/blob/main/docs/advanced.md
+    about: How the forecast works, every entity and setting, troubleshooting

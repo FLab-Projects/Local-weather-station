@@ -1,0 +1,26 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp the release version into the manifest
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          jq --arg v "$version" '.version = $v' custom_components/local_weather_station/manifest.json > manifest.tmp
+          mv manifest.tmp custom_components/local_weather_station/manifest.json
+      - name: Build local_weather_station.zip (see hacs.json)
+        working-directory: custom_components/local_weather_station
+        run: zip -r "$GITHUB_WORKSPACE/local_weather_station.zip" . -x "__pycache__/*"
+      - name: Attach the zip to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" local_weather_station.zip --clobber

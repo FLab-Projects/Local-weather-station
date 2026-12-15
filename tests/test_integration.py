@@ -3,20 +3,18 @@
 from datetime import timedelta
 import math
 
-import pytest
-
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.util import dt as dt_util
-
-from custom_components.local_weather_station.const import DOMAIN
-
+import pytest
 from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
 )
+
+from custom_components.local_weather_station.const import DOMAIN
 
 SOURCES = {
     "temperature": ("sensor.ws_temperature", "°C", "temperature", "temperature"),
@@ -32,7 +30,11 @@ def _set_states(hass: HomeAssistant, temp=-4.0, rh=86.0, p_mmhg=752.0, pm25=14.0
         hass.states.async_set(
             entity_id,
             str(values[key]),
-            {"unit_of_measurement": unit, "device_class": device_class, "state_class": "measurement"},
+            {
+                "unit_of_measurement": unit,
+                "device_class": device_class,
+                "state_class": "measurement",
+            },
         )
 
 
@@ -73,7 +75,8 @@ async def _import_history(hass: HomeAssistant, days: int = 60) -> None:
 
 async def _start_flow(hass: HomeAssistant, name: str, filtered: bool = True):
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    assert result["type"] is FlowResultType.FORM and result["step_id"] == "user"
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
     return await hass.config_entries.flow.async_configure(
         result["flow_id"], {"name": name, "filter_device_class": filtered}
     )
@@ -108,36 +111,46 @@ async def test_full_setup(hass: HomeAssistant) -> None:
     assert entry.state is ConfigEntryState.LOADED
 
     weather = hass.states.get("weather.local_weather_station")
-    assert weather is not None and weather.state not in ("unavailable", "unknown")
+    assert weather is not None
+    assert weather.state not in ("unavailable", "unknown")
     assert 1000 < weather.attributes["pressure"] < 1030  # mmHg station → hPa sea level
     assert weather.attributes["model_status"] == "ready"
 
     response = await hass.services.async_call(
-        "weather", "get_forecasts",
+        "weather",
+        "get_forecasts",
         {"entity_id": "weather.local_weather_station", "type": "daily"},
-        blocking=True, return_response=True,
+        blocking=True,
+        return_response=True,
     )
     daily = response["weather.local_weather_station"]["forecast"]
     assert 6 <= len(daily) <= 7
     assert all(d["templow"] <= d["temperature"] for d in daily)
     response = await hass.services.async_call(
-        "weather", "get_forecasts",
+        "weather",
+        "get_forecasts",
         {"entity_id": "weather.local_weather_station", "type": "hourly"},
-        blocking=True, return_response=True,
+        blocking=True,
+        return_response=True,
     )
     assert len(response["weather.local_weather_station"]["forecast"]) == 168
 
     assert hass.states.get("sensor.local_weather_station_model_status").state == "ready"
     assert float(hass.states.get("sensor.local_weather_station_history_depth").state) >= 59
     assert hass.states.get("sensor.local_weather_station_air_quality_eu").state == "fair"
-    assert hass.states.get("sensor.local_weather_station_pm2_5_forecast_24_h").state not in ("unknown", "unavailable")
+    assert hass.states.get("sensor.local_weather_station_pm2_5_forecast_24_h").state not in (
+        "unknown",
+        "unavailable",
+    )
     assert hass.states.get("sensor.local_weather_station_barometric_forecast").state != "unknown"
 
     # Live settings: no reload, coordinator keeps state
     coordinator = entry.runtime_data
     await hass.services.async_call(
-        "number", "set_value",
-        {"entity_id": "number.local_weather_station_altitude", "value": 300}, blocking=True,
+        "number",
+        "set_value",
+        {"entity_id": "number.local_weather_station_altitude", "value": 300},
+        blocking=True,
     )
     await hass.async_block_till_done()
     assert entry.runtime_data is coordinator
@@ -145,16 +158,25 @@ async def test_full_setup(hass: HomeAssistant) -> None:
     assert hass.states.get("number.local_weather_station_altitude").state == "300.0"
 
     await hass.services.async_call(
-        "switch", "turn_off", {"entity_id": "switch.local_weather_station_self_correction"}, blocking=True
+        "switch",
+        "turn_off",
+        {"entity_id": "switch.local_weather_station_self_correction"},
+        blocking=True,
     )
     await hass.async_block_till_done()
     assert entry.options["self_correction"] is False
 
     await hass.services.async_call(
-        "button", "press", {"entity_id": "button.local_weather_station_rebuild_model"}, blocking=True
+        "button",
+        "press",
+        {"entity_id": "button.local_weather_station_rebuild_model"},
+        blocking=True,
     )
     await hass.services.async_call(
-        "button", "press", {"entity_id": "button.local_weather_station_reset_learning"}, blocking=True
+        "button",
+        "press",
+        {"entity_id": "button.local_weather_station_reset_learning"},
+        blocking=True,
     )
     await hass.async_block_till_done()
 
@@ -167,8 +189,11 @@ async def test_full_setup(hass: HomeAssistant) -> None:
     # Options flow: changing sources reloads
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.MENU
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "sources_all"})
-    assert result["type"] is FlowResultType.FORM and result["step_id"] == "sources"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "sources_all"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "sources"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
@@ -187,14 +212,22 @@ async def test_full_setup(hass: HomeAssistant) -> None:
 
     # Settings via the options menu
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "settings"})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "settings"}
+    )
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"altitude": 200, "pressure_is_sea_level": False, "history_days": 400, "self_correction": True},
+        {
+            "altitude": 200,
+            "pressure_is_sea_level": False,
+            "history_days": 400,
+            "self_correction": True,
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert entry.options["history_days"] == 400 and entry.options["self_correction"] is True
+    assert entry.options["history_days"] == 400
+    assert entry.options["self_correction"] is True
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
@@ -207,7 +240,11 @@ async def test_duplicate_and_missing_entity(hass: HomeAssistant) -> None:
     result = await _start_flow(hass, "x")
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {"temperature": "sensor.ws_temperature", "humidity": "sensor.ws_humidity", "pressure": "sensor.ws_pressure"},
+        {
+            "temperature": "sensor.ws_temperature",
+            "humidity": "sensor.ws_humidity",
+            "pressure": "sensor.ws_pressure",
+        },
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
@@ -219,14 +256,19 @@ async def test_works_without_history(hass: HomeAssistant) -> None:
     result = await _start_flow(hass, "Fresh")
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {"temperature": "sensor.ws_temperature", "humidity": "sensor.ws_humidity", "pressure": "sensor.ws_pressure"},
+        {
+            "temperature": "sensor.ws_temperature",
+            "humidity": "sensor.ws_humidity",
+            "pressure": "sensor.ws_pressure",
+        },
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"altitude": 150, "pressure_is_sea_level": False, "history_days": 30}
     )
     await hass.async_block_till_done()
     state = hass.states.get("weather.fresh")
-    assert state is not None and state.state not in ("unavailable", "unknown")
+    assert state is not None
+    assert state.state not in ("unavailable", "unknown")
     assert hass.states.get("sensor.fresh_model_status").state == "no_statistics"
 
 
@@ -246,12 +288,12 @@ async def test_self_learning_over_time(hass: HomeAssistant, freezer) -> None:
     assert coordinator.learner.samples("temp", 1) >= 25
     assert coordinator.learner.samples("temp", 24) >= 3
     error = hass.states.get("sensor.local_weather_station_temperature_error_24_h")
-    assert error is not None and error.state not in ("unknown", "unavailable")
+    assert error is not None
+    assert error.state not in ("unknown", "unavailable")
     # learned state survives a reload
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.runtime_data.learner.samples("temp", 1) >= 25
-
 
 
 @pytest.mark.usefixtures("auto_enable_custom_integrations")
@@ -262,13 +304,21 @@ async def test_validation_errors(hass: HomeAssistant) -> None:
     result = await _start_flow(hass, "x")
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {"temperature": "sensor.ws_temperature", "humidity": "sensor.wrong_unit", "pressure": "sensor.text"},
+        {
+            "temperature": "sensor.ws_temperature",
+            "humidity": "sensor.wrong_unit",
+            "pressure": "sensor.text",
+        },
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"humidity": "invalid_unit", "pressure": "not_numeric"}
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {"temperature": "sensor.ws_temperature", "humidity": "sensor.ws_humidity", "pressure": "sensor.ws_temperature"},
+        {
+            "temperature": "sensor.ws_temperature",
+            "humidity": "sensor.ws_humidity",
+            "pressure": "sensor.ws_temperature",
+        },
     )
     assert result["errors"]["pressure"] == "duplicate_entity"
 
@@ -283,13 +333,20 @@ async def test_generic_sensors_and_repair_issue(hass: HomeAssistant) -> None:
     hass.states.async_set("sensor.t", "28.4", {"unit_of_measurement": "°F"})
     hass.states.async_set("sensor.h", "80", {"unit_of_measurement": "%"})
     hass.states.async_set("sensor.p", "29.70", {"unit_of_measurement": "inHg"})
-    hass.states.async_set("sensor.rain", "0.02", {"unit_of_measurement": "in", "state_class": "total_increasing"})
+    hass.states.async_set(
+        "sensor.rain", "0.02", {"unit_of_measurement": "in", "state_class": "total_increasing"}
+    )
     hass.states.async_set("sensor.wind_dir", "NNE", {})
     result = await _start_flow(hass, "Backyard", filtered=False)
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {"temperature": "sensor.t", "humidity": "sensor.h", "pressure": "sensor.p",
-         "precipitation": "sensor.rain", "wind_bearing": "sensor.wind_dir"},
+        {
+            "temperature": "sensor.t",
+            "humidity": "sensor.h",
+            "pressure": "sensor.p",
+            "precipitation": "sensor.rain",
+            "wind_bearing": "sensor.wind_dir",
+        },
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"altitude": 50, "pressure_is_sea_level": True, "history_days": 30}
@@ -304,8 +361,14 @@ async def test_generic_sensors_and_repair_issue(hass: HomeAssistant) -> None:
     assert round(weather.attributes["temperature"]) == 28
     assert weather.attributes["wind_bearing"] == 22.5
     assert entry.runtime_data.data.sea_level_pressure == pytest.approx(1005.8, abs=0.2)
-    assert hass.states.get("sensor.backyard_pressure_change_3_h").attributes["unit_of_measurement"] == "inHg"
-    assert hass.states.get("sensor.backyard_temperature_error_24_h").attributes["unit_of_measurement"] == "°F"
+    assert (
+        hass.states.get("sensor.backyard_pressure_change_3_h").attributes["unit_of_measurement"]
+        == "inHg"
+    )
+    assert (
+        hass.states.get("sensor.backyard_temperature_error_24_h").attributes["unit_of_measurement"]
+        == "°F"
+    )
 
     issue = ir.async_get(hass).async_get_issue(DOMAIN, f"no_state_class_{entry.entry_id}")
     assert issue is not None

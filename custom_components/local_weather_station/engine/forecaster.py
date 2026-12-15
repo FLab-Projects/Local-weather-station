@@ -120,6 +120,13 @@ def condition_for(
     return "sunny" if is_day else "clear-night"
 
 
+def _at_lead(values: list[float | None] | None, lead: int) -> float | None:
+    """Analog-ensemble value for a lead time (1-based), None beyond the analog horizon."""
+    if not values or lead > len(values):
+        return None
+    return values[lead - 1]
+
+
 def _clamp(value: float, low: float, high: float) -> float:
     return min(high, max(low, value))
 
@@ -147,7 +154,8 @@ class Forecaster:
             local = datetime.fromtimestamp(now_ts, tz)
             midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
             clim = [
-                self._clim((midnight + timedelta(hours=k)).timestamp(), "temp", None) for k in range(24)
+                self._clim((midnight + timedelta(hours=k)).timestamp(), "temp", None)
+                for k in range(24)
             ]
             clim = [c for c in clim if c is not None]
             if clim:
@@ -210,23 +218,18 @@ class Forecaster:
             ts = base_ts + lead * HOUR
             w = w0 if lead <= 12 else w0 * max(0.0, 1.0 - (lead - 12) / 60.0)
 
-            def analog(values: list[float | None] | None) -> float | None:
-                if not values or lead > len(values):
-                    return None
-                return values[lead - 1]
-
             # Temperature
             temp = self._clim(ts, "temp", state.temp) + (
                 a_day * math.exp(-lead / TAU_TEMP_DAILY)
                 + (a_inst - a_day) * math.exp(-lead / TAU_TEMP_INSTANT)
             )
-            d_t = analog(analogs.d_temp if analogs else None)
+            d_t = _at_lead(analogs.d_temp if analogs else None, lead)
             if d_t is not None and w > 0:
                 temp = w * (state.temp + d_t) + (1 - w) * temp
 
             # Humidity
             rh = self._clim(ts, "rh", state.rh) + a_rh * math.exp(-lead / TAU_RH)
-            d_r = analog(analogs.d_rh if analogs else None)
+            d_r = _at_lead(analogs.d_rh if analogs else None, lead)
             if d_r is not None and w > 0:
                 rh = w * (state.rh + d_r) + (1 - w) * rh
 
@@ -236,14 +239,14 @@ class Forecaster:
                 + a_slp * math.exp(-lead / TAU_SLP)
                 + rate * TAU_TREND * (1 - math.exp(-lead / TAU_TREND))
             )
-            d_p = analog(analogs.d_slp if analogs else None)
+            d_p = _at_lead(analogs.d_slp if analogs else None, lead)
             if d_p is not None and w > 0:
                 slp = w * (state.slp + d_p) + (1 - w) * slp
 
             # Precipitation chance
             wet_clim = self._clim(ts, "wet", DEFAULT_WET_CLIMATE)
             p_base = wet_clim
-            an_wet = analog(analogs.wet if analogs else None)
+            an_wet = _at_lead(analogs.wet if analogs else None, lead)
             if an_wet is not None and w > 0:
                 ww = min(0.85, w * 1.2)
                 p_base = ww * an_wet + (1 - ww) * wet_clim
@@ -264,7 +267,7 @@ class Forecaster:
 
             stormy = zambretti.stormy and lead <= 12
             condition = condition_for(temp, rh, slp, p_wet, is_daytime(ts), stormy)
-            confidence = int(round(max(5.0, 95.0 * math.exp(-lead / conf_scale))))
+            confidence = round(max(5.0, 95.0 * math.exp(-lead / conf_scale)))
 
             pm_values: dict[str, float | None] = {}
             for key, now_value in pm_now.items():
@@ -379,7 +382,7 @@ class Forecaster:
                     slp=round(sum(h.slp for h in hours) / len(hours), 1),
                     p_wet=round(p_max, 2),
                     condition=condition,
-                    confidence=int(round(sum(h.confidence for h in hours) / len(hours))),
+                    confidence=round(sum(h.confidence for h in hours) / len(hours)),
                 )
             )
         return days

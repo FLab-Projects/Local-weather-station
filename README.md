@@ -1,132 +1,355 @@
-# Local Weather Station
+<p align="center">
+  <img src="custom_components/local_weather_station/brand/icon@2x.png" alt="Local Weather Station" width="120">
+</p>
 
-<img src="custom_components/local_weather_station/brand/icon.png" alt="" width="96" align="right">
+<h1 align="center">Local Weather Station</h1>
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
-[![Validate](https://github.com/FLab-Projects/Local-weather-station/actions/workflows/validate.yml/badge.svg)](https://github.com/FLab-Projects/Local-weather-station/actions/workflows/validate.yml)
-[![Tests](https://github.com/FLab-Projects/Local-weather-station/actions/workflows/tests.yml/badge.svg)](https://github.com/FLab-Projects/Local-weather-station/actions/workflows/tests.yml)
+<p align="center">
+  <b>Your own weather forecast — from your own weather station, fully local.</b><br>
+  A 7-day forecast that learns your microclimate, and a weather card with a living sky.
+</p>
 
-[![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE.md)
+<p align="center">
+  <a href="https://github.com/FLab-Projects/Local-weather-station/releases"><img alt="Release" src="https://img.shields.io/github/v/release/FLab-Projects/Local-weather-station?style=flat-square"></a>
+  <a href="https://hacs.xyz"><img alt="HACS custom repository" src="https://img.shields.io/badge/HACS-custom-41BDF5?style=flat-square"></a>
+  <img alt="Home Assistant 2025.2+" src="https://img.shields.io/badge/Home%20Assistant-2025.2%2B-18BCF2?style=flat-square">
+  <a href="https://github.com/FLab-Projects/Local-weather-station/actions/workflows/tests.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/FLab-Projects/Local-weather-station/tests.yml?style=flat-square&label=tests"></a>
+  <a href="LICENSE.md"><img alt="License: BSD-3-Clause" src="https://img.shields.io/badge/license-BSD--3--Clause-blue?style=flat-square"></a>
+</p>
 
-**English** · [Русский](README.ru.md)
+<p align="center">
+  English · <a href="README.ru.md">Русский</a> · <a href="docs/advanced.md">Advanced guide</a> · <a href="CHANGELOG.md">What's new</a>
+</p>
 
-A Home Assistant weather integration that builds a 7-day forecast **entirely locally**, from nothing but your own weather station. No cloud, no API keys, no internet.
+Weather services forecast for a grid square a few kilometres wide. Your
+station knows what happens on *your* balcony, roof or garden — and Home
+Assistant has been quietly keeping its history in long-term statistics for
+months. This integration turns that history into a forecast: it learns how
+weather usually develops at your spot, looks for past situations like
+today's, reads the barometer the way sailors did, and every hour checks its
+own old forecasts against what really happened. No cloud, no API keys,
+nothing leaves your network.
 
-The forecast is approximate, but it is *yours*: it learns the microclimate of your exact spot and corrects itself from its own mistakes every hour. It ships with an animated weather card with drifting clouds, rain, snow, fog and lightning.
+## ✨ What it can do
 
-![Local Weather Card](docs/card-preview-en.jpg)
+- 🌦️ **A forecast from your station alone** — hourly for 7 days (168 h) and
+  daily, in a standard weather entity that every weather card understands.
+- 🧠 **Learns your spot** — your own climatology and an analog search over
+  your station's history, straight from Home Assistant's statistics; no
+  extra database.
+- 🎯 **Corrects itself** — every hour the station compares its old
+  forecasts with what it measured and removes its own systematic error for
+  each lead time.
+- 🧭 **Reads the barometer** — the classic Zambretti forecast in plain
+  words, a pressure trend and the chance of rain for the next 12 hours.
+- 💨 **Air quality** — European and US air quality indices from your PM
+  sensors, and a PM2.5 forecast for the day ahead.
+- 🌡️ **Everything a station should show** — dew point, "feels like",
+  absolute humidity, pressure reduced to sea level.
+- 🎨 **A weather card with a living sky** — drifting clouds, rain that
+  splashes on the panels, snow that piles up on them, rolling fog,
+  lightning, stars at night. It loads by itself and works with any weather
+  entity.
+- 🔌 **Any sensors, any units** — ESPHome, Zigbee, MQTT, template sensors;
+  °C or °F, hPa, mmHg or inHg, mm or inches of rain — converted for you.
+- 🩺 **Honest about itself** — sensors for forecast confidence and for the
+  actual 24-hour error; a clear hint in *Repairs* if a sensor keeps no
+  history.
+- 🔒 **100 % local** — no cloud, no account, no internet needed.
+- 🌍 **English and Russian**, following your Home Assistant language.
 
-## How it works
+<p align="center">
+  <img src="images/card-live-en.webp" alt="The weather card, animated: rain splashing on the panels and snow piling up on them" width="760">
+</p>
 
-The forecast is built from several layers, each responsible for its own time range:
+## 🚀 Quick start
 
-| Range | Method | What it gives |
-|---|---|---|
-| 0–12 h | **Zambretti barometer** (Negretti & Zambra, 1915) and pressure-tendency extrapolation | Rain and weather changes from falling or rising pressure |
-| 0–72 h | **Analog ensemble**: the station's history is searched for moments that looked like now (pressure, its 3 h and 12 h change, humidity, temperature, season, time of day), and the integration looks at what happened next | Temperature, humidity, pressure, chance of precipitation |
-| 0–7 days | **Decaying anomaly over your own climatology**: how much warmer or colder than normal it is now, and how that difference fades towards the norm for that date and hour | Day/night cycle and the background for later days |
-| always | **Self-correction**: every hour the station checks its old forecasts against reality and removes the systematic error for each lead time | Removes the bias of a specific installation (sunny balcony, urban heat island) |
+**You need**
 
-History comes from Home Assistant's **long-term statistics** (recorder), so no extra database is needed.
+- Home Assistant **2025.2** or newer, with `recorder` (on by default).
+  Brand icons in the UI need 2026.3+.
+- A weather station in Home Assistant with at least **temperature,
+  humidity and pressure** sensors that have `state_class: measurement` —
+  ESPHome's BME280, SHT3x, BMP280 and friends set it for you.
 
-### Honest expectations
+**Install**
 
-- **First 6–12 hours**: a genuinely useful forecast, especially for rain and changes in the weather.
-- **1–3 days**: a guide. Quality grows with history; the analog method really shines after a year of data.
-- **4–7 days**: essentially the climatological norm, adjusted for the current anomaly. A single station cannot see the air masses arriving next week. That is a limit of physics, not of the code.
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=FLab-Projects&repository=Local-weather-station&category=integration)
 
-The integration tells you how far to trust it: there are sensors for forecast confidence and for the actual 24-hour error.
+1. Open HACS, add this repository as a custom repository of type
+   **Integration** — or use the button above.
+2. Install **Local Weather Station** and restart Home Assistant.
 
-## Requirements
+<details>
+<summary>Manual installation</summary>
 
-- Home Assistant **2025.2** or newer with `recorder` enabled (it is by default).
-- Temperature, humidity and pressure sensors **with `state_class: measurement`**, otherwise Home Assistant keeps no long-term statistics for them. ESPHome sets it for `bme280`, `sht3x` and similar platforms. If it is missing, the integration raises a notice in *Settings → Repairs* explaining how to fix it.
-- Everything else is optional: daily mean temperature, PM1.0 / PM2.5 / PM10, wind speed and direction, a rain gauge.
+Download `local_weather_station.zip` from the
+[latest release](https://github.com/FLab-Projects/Local-weather-station/releases/latest),
+unpack it into `config/custom_components/local_weather_station/` and restart
+Home Assistant.
 
-Any sensors work: ESPHome, Zigbee, MQTT, template sensors, other integrations. Units are converted automatically (°F, inHg, mmHg, Pa, inches of rain, mph…).
+</details>
 
-## Installation
+**Add your station**
 
-**HACS (recommended):** HACS → ⋮ → *Custom repositories* → add `https://github.com/FLab-Projects/Local-weather-station` as *Integration* → install **Local Weather Station** → restart Home Assistant.
+[![Add the integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=local_weather_station)
 
-**Manual:** copy `custom_components/local_weather_station` into your `config/custom_components/` and restart Home Assistant.
+1. *Settings → Devices & services → Add integration → Local Weather Station*.
+2. **Name** the station and pick its **sensors**: temperature, humidity and
+   pressure, plus anything optional you have — daily mean temperature, PM1.0
+   / PM2.5 / PM10, wind speed and direction, a rain gauge.
+3. **Settings**: the station's altitude (taken from Home Assistant by
+   default), whether the pressure sensor already reports sea-level pressure
+   (raw BME280/BMP280 sensors don't), and how many days of history to learn
+   from.
 
-Then go to *Settings → Devices & services → Add integration → Local Weather Station*.
+That's it. The forecast appears at once and gets better as history
+accumulates; the **Local Weather Card** is already in the card picker.
 
-## Setup
+### What you get
 
-1. **Name** your station. Leave *Show only sensors with a matching device class* on, unless your sensors have no device class (common for MQTT or template sensors) and don't show up in the lists.
-2. **Sensors.** Pick temperature, humidity and pressure, plus anything optional you have.
-3. **Settings:**
-   - *Altitude*: used to reduce pressure to sea level, which the barometric forecast relies on. Defaults to the elevation in your HA settings.
-   - *Pressure already reduced to sea level*: off for raw sensors like BME280/BMP280; they report station pressure.
-   - *History depth*: 3 years by default. More history means better climatology and analogs.
+A device with a **weather entity** (current conditions plus hourly and
+daily forecasts), derived **sensors** (dew point, feels like, absolute
+humidity, sea-level pressure, pressure change and trend, the barometer's
+forecast, chance of rain, forecast confidence, air quality), **diagnostics**
+(model status, history depth, the real forecast error) and **settings**
+(altitude, history depth, self-correction, rebuild and reset buttons).
+The full list is in the [advanced guide](docs/advanced.md#entities).
 
-You can add several stations. To change sensors or settings later, open *Configure* on the integration. It shows a menu with *Change sensors*, *Change sensors (show all sensors)* and *Settings*.
+## 🎛️ Everyday use
 
-## Entities
+### The weather card
 
-**Weather**
-- `weather.<station>`: current conditions, plus an hourly forecast (168 h) and a daily forecast (7 days). Works with every weather card.
-
-**Sensors**
-- Dew point, feels like, absolute humidity
-- Sea-level pressure, 3-hour pressure change, pressure trend
-- Barometric forecast (Zambretti), translated text; the dial letter is in the attributes
-- Chance of precipitation (12 h), forecast confidence (24 h)
-- With PM sensors: European air quality level, US AQI, PM2.5 forecast for 24 h (hourly values up to 48 h in the `forecast` attribute)
-
-**Diagnostics**
-- Model status (`no_statistics` → `learning` → `ready`), history depth
-- Actual mean 24-hour forecast error for temperature, humidity and pressure
-
-**Configuration**
-- Altitude and history depth (numbers)
-- Self-correction (switch)
-- Rebuild model and reset learning (buttons)
-
-## Local Weather Card
-
-The card is bundled with the integration and **loads automatically**, so you don't need to add a dashboard resource. Open a dashboard → *Add card* → search for **Local Weather Card**. It has a visual editor.
-
-Raindrops burst against the top edges of the glass panels, and snow slowly piles up on them in soft caps that melt away once the snow stops.
-
-It works with **any** `weather` entity. With this integration you also get the barometer, pressure-trend, air-quality and confidence tiles.
+The card comes with the integration and **loads by itself** — no dashboard
+resource to add. Open a dashboard → *Add card* → **Local Weather Card**; it
+has a visual editor. Or in YAML:
 
 ```yaml
 type: custom:local-weather-card
 entity: weather.local_weather_station
-name: Home             # optional, defaults to the entity name
+name: Home             # optional, the entity's name otherwise
 hourly_count: 12       # 0 hides the hourly strip
 daily_count: 7         # 0 hides the daily list
-animated: true         # living sky
+animated: true         # the living sky
 show_details: true     # detail tiles
 ```
 
-**Performance.** Everything is drawn on the device showing the dashboard. Your Home Assistant server (even a HA Green) only serves the file once and pushes normal state updates. Clouds, fog and the sun glow are GPU-composited CSS. Rain, snow and stars use a canvas capped at 30 fps and a 1.5× pixel ratio. The animation pauses when the card scrolls out of view or the tab is hidden, honours the system *Reduce motion* setting, and can be switched off with `animated: false` for weak wall tablets.
+The sky follows the weather and the time of day: sun glow, drifting clouds,
+rain and downpours, sleet, snow, rolling fog, lightning flashes, twinkling
+stars. Raindrops burst against the top edges of the glass panels, and snow
+slowly piles up on them in soft caps that melt once the snow stops.
 
-## What improves the forecast most
+<p align="center">
+  <img src="images/weather-gallery-en.webp" alt="The card in six kinds of weather: sunny, clear night, rain, thunderstorm, snow and fog" width="900">
+</p>
 
-1. **A rain gauge.** Without one, rain is estimated indirectly from humidity and pressure. With one, the station learns from real rain. Both intensity (mm/h, in/h) and accumulating totals work.
-2. **A wind vane.** Wind direction noticeably sharpens the Zambretti forecast.
-3. **A radiation shield.** A louvred sun shield for the temperature sensor.
-4. **Time.** After a month the model switches to `ready`; after a year it works at full strength.
+Below the forecast, **detail tiles** show what the barometer says, feels
+like, humidity with the dew point, pressure with its trend arrow, wind, air
+quality and how confident the forecast is.
 
-## Development
+<p align="center">
+  <img src="images/card-en.webp" alt="The full card with detail tiles, next to rain and snow" width="900">
+</p>
 
-The forecast engine lives in `custom_components/local_weather_station/engine/` and does not depend on Home Assistant: it is pure Python with no external libraries. The card is a single dependency-free JavaScript file in `frontend/`.
+It works with **any** `weather` entity; with this integration you also get
+the barometer, pressure-trend, air-quality and confidence tiles.
 
-```bash
-pip install -r requirements_test.txt
-pytest
+**Light on your server.** Everything is drawn on the device showing the
+dashboard — your Home Assistant (even a HA Green) only serves the file once.
+The animation pauses when the card is out of view or the tab is hidden,
+honours the system *Reduce motion* setting, and `animated: false` switches
+it off for weak wall tablets. Details:
+[the card in depth](docs/advanced.md#the-weather-card).
+
+### Standard cards
+
+The weather entity works with every weather card, and the sensors with any
+entities card:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: weather-forecast
+    entity: weather.local_weather_station
+    forecast_type: daily
+  - type: entities
+    entities:
+      - sensor.local_weather_station_barometric_forecast
+      - sensor.local_weather_station_pressure_trend
+      - sensor.local_weather_station_precipitation_chance_12_h
+      - sensor.local_weather_station_forecast_confidence_24_h
 ```
 
-Translations live in `custom_components/local_weather_station/translations/` (English and Russian). Pull requests with new languages are welcome.
+Entity IDs follow your station's name and your language — pick them in the
+card editor.
 
-## License
+### Automations
 
-[BSD 3-Clause](LICENSE.md). You may use, modify and share Local Weather Station freely, including in other projects, as long as you keep the copyright notice and the license text. You may not use the author's name to promote derived products without permission. The software is provided as is, without warranty.
+```yaml
+# Storm warning: the pressure is falling fast
+triggers:
+  - trigger: state
+    entity_id: sensor.local_weather_station_pressure_trend
+    to: falling_fast
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      message: "The pressure is dropping fast — a storm may be coming."
+```
+
+```yaml
+# Rain is likely in the next hours: time to bring the washing in
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.local_weather_station_precipitation_chance_12_h
+    above: 70
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      message: "Rain is likely in the next 12 hours."
+```
+
+```yaml
+# Poor air: close the windows and switch the purifier on
+triggers:
+  - trigger: state
+    entity_id: sensor.local_weather_station_air_quality_eu
+    to: [poor, very_poor, extremely_poor]
+actions:
+  - action: fan.turn_on
+    target:
+      entity_id: fan.air_purifier
+```
+
+The weather entity's forecast is available to templates and scripts through
+the standard `weather.get_forecasts` action.
+
+## 🧠 How the forecast works
+
+The forecast is built from layers, each responsible for its own range:
+
+| Range | Method | What it gives |
+|---|---|---|
+| 0–12 h | **Zambretti barometer** (Negretti & Zambra, 1915) and pressure-tendency extrapolation | Rain and weather changes from falling or rising pressure |
+| 0–72 h | **Analog ensemble**: the station's history is searched for moments that looked like now (pressure, its 3 h and 12 h change, humidity, temperature, season, time of day), and the integration looks at what happened next | Temperature, humidity, pressure, chance of rain |
+| 0–7 days | **Decaying anomaly over your own climatology**: how much warmer or colder than normal it is now, and how that difference fades towards the norm for that date and hour | The day/night cycle and the background for later days |
+| always | **Self-correction**: every hour the station checks its old forecasts against reality and removes the systematic error for each lead time | Removes the bias of a particular installation (a sunny balcony, an urban heat island) |
+
+**Honest expectations.** The first 6–12 hours are genuinely useful,
+especially for rain and changes in the weather. Days 1–3 are a guide that
+improves with history — the analog search really shines after a year of
+data. Days 4–7 are essentially your climatological norm adjusted for the
+current anomaly: a single station cannot see the air masses arriving next
+week. That is a limit of physics, not of the code — and the confidence and
+error sensors show it openly.
+
+All the formulas, constants and how each layer fits together:
+[advanced guide](docs/advanced.md#the-forecast-engine).
+
+## 📡 Getting the most from your station
+
+1. **A rain gauge** is the most valuable addition. Without one, rain is
+   estimated indirectly from humidity and falling pressure; with one, the
+   station learns from real rain. Both intensity (mm/h, in/h) and
+   accumulating totals work.
+2. **A wind vane** noticeably sharpens the barometer forecast.
+3. **A radiation shield** — a louvred sun shield keeps the temperature
+   sensor honest on sunny days.
+4. **Time.** After a month the model status turns `ready`; after a year it
+   works at full strength.
+
+A minimal ESPHome station that works out of the box:
+
+```yaml
+sensor:
+  - platform: bme280_i2c
+    address: 0x76
+    temperature:
+      name: "Temperature"
+    pressure:
+      name: "Pressure"
+    humidity:
+      name: "Humidity"
+    update_interval: 60s
+```
+
+## 🔒 Privacy
+
+- **Everything is local.** The forecast is computed on your Home Assistant
+  from your own data. No cloud, no account, no telemetry, no internet.
+- The card is served by your Home Assistant and drawn in your browser — it
+  loads nothing from outside either.
+
+## ❓ Troubleshooting
+
+<details>
+<summary><b>My sensors are not in the list</b></summary>
+
+The setup shows sensors with a matching device class by default. MQTT and
+template sensors often have none — switch off *Show only sensors with a
+matching device class* on the first step (or choose *Change sensors (show
+all sensors)* under *Configure* later).
+
+</details>
+
+<details>
+<summary><b>A notice in Repairs: sensors without long-term statistics</b></summary>
+
+Home Assistant keeps long-term statistics only for sensors with a
+`state_class`. Add `state_class: measurement` in ESPHome, MQTT discovery, a
+template sensor or via *customize*. Statistics start from the next full
+hour, and the notice disappears with the next model rebuild (*Rebuild
+model* speeds it up).
+
+</details>
+
+<details>
+<summary><b>The pressure looks wrong / the barometer always says "rain"</b></summary>
+
+Check the **altitude** (device page → configuration) and whether your
+sensor reports station pressure or sea-level pressure. A raw BME280 at
+150 m reads about 18 hPa lower than the sea-level value weather services
+show; without the right altitude the barometer forecast is skewed.
+
+</details>
+
+<details>
+<summary><b>The forecast looks flat or follows the last days too closely</b></summary>
+
+That is normal for a young station: with little history the "climatology"
+is simply what the last weeks looked like, and the analog search has few
+situations to compare with. Look at *Model status* and *History depth* on
+the device page; the forecast sharpens over the first months by itself.
+
+</details>
+
+<details>
+<summary><b>The card is not in the card picker or shows an old version</b></summary>
+
+Reload the browser page (in the companion app, reset the frontend cache in
+the app's settings). The card is registered automatically
+when the integration loads.
+
+</details>
+
+When reporting a bug, attach the diagnostics (*device page → ⋮ → Download
+diagnostics*).
+
+## 🤝 Contributing
+
+Want to translate the integration or the card, improve the forecast or
+report an idea? Everything you need is in
+[CONTRIBUTING.md](CONTRIBUTING.md). Bug reports and ideas are welcome in the
+[issues](https://github.com/FLab-Projects/Local-weather-station/issues).
+
+## 📄 License
+
+BSD 3-Clause — see [LICENSE.md](LICENSE.md). You may use, modify and share
+Local Weather Station freely, including in other projects, as long as you
+keep the copyright notice and the license text; the author's name may not
+be used to promote derived products without permission. The software is
+provided as is, without warranty.
 
 ---
 
-With ❤️ by f1x6r
+<p align="center">With ❤️ by f1x6r</p>

@@ -6,6 +6,7 @@ This is a small, local version of what weather services call Model Output Statis
 
 from __future__ import annotations
 
+import itertools
 from typing import Any
 
 HOUR = 3600
@@ -35,10 +36,14 @@ class Learner:
     def as_dict(self) -> dict[str, Any]:
         return {
             "pending": {
-                str(ts): {str(h): {v: list(pair) for v, pair in vals.items()} for h, vals in hs.items()}
+                str(ts): {
+                    str(h): {v: list(pair) for v, pair in vals.items()} for h, vals in hs.items()
+                }
                 for ts, hs in self.pending.items()
             },
-            "stats": {var: {str(h): dict(s) for h, s in hs.items()} for var, hs in self.stats.items()},
+            "stats": {
+                var: {str(h): dict(s) for h, s in hs.items()} for var, hs in self.stats.items()
+            },
         }
 
     @classmethod
@@ -110,14 +115,16 @@ class Learner:
         """Learned bias (forecast − observed) for any lead time, linearly interpolated."""
         if var not in self.stats:
             return 0.0
-        points = [(h, b) for h in VERIFY_HORIZONS if (b := self._effective_bias(var, h)) is not None]
+        points = [
+            (h, b) for h in VERIFY_HORIZONS if (b := self._effective_bias(var, h)) is not None
+        ]
         if not points:
             return 0.0
         if lead <= points[0][0]:
             return points[0][1]
         if lead >= points[-1][0]:
             return points[-1][1]
-        for (h0, b0), (h1, b1) in zip(points, points[1:]):
+        for (h0, b0), (h1, b1) in itertools.pairwise(points):
             if h0 <= lead <= h1:
                 return b0 + (b1 - b0) * (lead - h0) / (h1 - h0)
         return 0.0

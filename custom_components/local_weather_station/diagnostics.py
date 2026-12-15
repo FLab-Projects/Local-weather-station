@@ -9,7 +9,9 @@ from homeassistant.core import HomeAssistant
 from .coordinator import LWSConfigEntry
 
 
-async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: LWSConfigEntry) -> dict[str, Any]:
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant, entry: LWSConfigEntry
+) -> dict[str, Any]:
     coordinator = entry.runtime_data
     data = coordinator.data
     history = coordinator.history

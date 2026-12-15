@@ -129,7 +129,9 @@ SENSORS: tuple[LWSSensorDescription, ...] = (
         device_class=SensorDeviceClass.ENUM,
         options=list(FORECAST_KEYS),
         value_fn=lambda d: d.zambretti.key if d.zambretti else None,
-        attrs_fn=lambda d: {"letter": d.zambretti.letter, "trend": d.zambretti.trend} if d.zambretti else {},
+        attrs_fn=lambda d: (
+            {"letter": d.zambretti.letter, "trend": d.zambretti.trend} if d.zambretti else {}
+        ),
     ),
     LWSSensorDescription(
         key="precipitation_chance",
@@ -142,13 +144,15 @@ SENSORS: tuple[LWSSensorDescription, ...] = (
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d.forecast.confidence_24h if d.forecast else None,
-        attrs_fn=lambda d: {
-            "analogs": d.forecast.analogs,
-            "analog_spread_24h": d.forecast.analog_spread_24h,
-            "precipitation_source": d.forecast.wet_source,
-        }
-        if d.forecast
-        else {},
+        attrs_fn=lambda d: (
+            {
+                "analogs": d.forecast.analogs,
+                "analog_spread_24h": d.forecast.analog_spread_24h,
+                "precipitation_source": d.forecast.wet_source,
+            }
+            if d.forecast
+            else {}
+        ),
     ),
     LWSSensorDescription(
         key="aqi_eu",
@@ -247,7 +251,9 @@ class LWSSensor(LWSEntity, SensorEntity):
         super().__init__(coordinator, description.key)
         self.entity_description = description
         if _TEMPERATURE_DELTA is not None and description.device_class == _TEMPERATURE_DELTA:
-            self._attr_suggested_unit_of_measurement = coordinator.hass.config.units.temperature_unit
+            self._attr_suggested_unit_of_measurement = (
+                coordinator.hass.config.units.temperature_unit
+            )
 
     @property
     def native_value(self) -> Any:

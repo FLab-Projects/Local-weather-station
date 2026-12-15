@@ -13,6 +13,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from .const import CARD_URL, DOMAIN, VERSION
 from .coordinator import LWSConfigEntry, LWSCoordinator
@@ -38,7 +39,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def _async_register_card(hass: HomeAssistant) -> None:
     if getattr(hass, "http", None) is None:
         return  # no web server (e.g. some test setups)
-    from homeassistant.components.http import StaticPathConfig  # noqa: PLC0415
+    from homeassistant.components.http import StaticPathConfig
 
     path = Path(__file__).parent / "frontend" / "local-weather-card.js"
     try:
@@ -46,9 +47,11 @@ async def _async_register_card(hass: HomeAssistant) -> None:
     except RuntimeError:
         return  # already registered (integration reloaded)
     if "frontend" in hass.config.components:
-        from homeassistant.components.frontend import add_extra_js_url  # noqa: PLC0415
+        from homeassistant.components.frontend import add_extra_js_url
 
-        add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
+        # The manifest version (stamped by the release workflow) busts browser caches.
+        integration = await async_get_integration(hass, DOMAIN)
+        add_extra_js_url(hass, f"{CARD_URL}?v={integration.version or VERSION}")
     else:
         _LOGGER.debug("Frontend not loaded; add %s as a dashboard resource manually", CARD_URL)
 

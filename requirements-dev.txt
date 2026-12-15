@@ -1,0 +1,3 @@
+# Home Assistant + its test harness (pins HA, pytest and friends)
+pytest-homeassistant-custom-component
+ruff
