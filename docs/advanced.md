@@ -273,6 +273,7 @@ a build step, registered on every dashboard when the integration loads.
 | `daily_count` | 7 | Days in the list, 0–7 (0 hides it) |
 | `animated` | `true` | The living sky |
 | `show_details` | `true` | Detail tiles |
+| `tap_action`, `hold_action`, `double_tap_action` | none | Standard [dashboard actions](https://www.home-assistant.io/dashboards/actions/): `more-info`, `navigate`, `url`, `perform-action`, `assist`… |
 
 **What it reads.** Forecasts come through Home Assistant's
 `weather/subscribe_forecast` subscription (hourly and daily), the current
@@ -313,6 +314,8 @@ registered with it.
 | `show_name` | `false` | Show the name before the temperature |
 | `name` | the entity's name | The name to show |
 | `animated` | `true` | The tiny sky; off keeps the still scene without falling rain or snow |
+| `tap_action` | `more-info` | Standard [dashboard actions](https://www.home-assistant.io/dashboards/actions/), like the card |
+| `hold_action`, `double_tap_action` | none | |
 
 It subscribes only to the forecast its `info` needs (daily for `high_low`,
 hourly for `precipitation` without this integration). The sky is pure CSS —
@@ -320,6 +323,14 @@ a handful of elements per badge — and freezes when the badge is out of view
 or *Reduce motion* is on. A tap (or Enter) opens the entity's more-info
 dialog; the height and rounding follow Home Assistant's badge theme
 variables.
+
+**Interactions** work the same in the card and the badge. They recognise
+the gesture themselves — a hold is 0.5 s, a double tap waits 0.25 s for the
+second tap (only when a double-tap action is set, so single taps stay
+instant), a movement of more than 10 px is a swipe, not a tap — and hand the
+action to Home Assistant through its `hass-action` event, so navigation,
+confirmations and every action type behave exactly as in built-in cards.
+Enter and Space trigger the tap action from the keyboard.
 
 **Why a restart after the first setup.** The card and badge are registered
 when the integration loads. Set up during Home Assistant's start, they are

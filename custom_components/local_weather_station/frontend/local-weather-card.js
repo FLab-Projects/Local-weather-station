@@ -9,7 +9,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-const CARD_VERSION = "0.4.0";
+const CARD_VERSION = "0.5.0";
 
 const I18N = {
   en: {
@@ -55,6 +55,10 @@ const I18N = {
       show_details: "Show detail tiles",
       info: "Second line",
       show_name: "Show the name",
+      interactions: "Interactions",
+      tap_action: "Tap behavior",
+      hold_action: "Hold behavior",
+      double_tap_action: "Double tap behavior",
     },
     badge: {
       info: {
@@ -110,6 +114,10 @@ const I18N = {
       show_details: "Показывать плитки с деталями",
       info: "Вторая строка",
       show_name: "Показывать название",
+      interactions: "Взаимодействия",
+      tap_action: "Действие при нажатии",
+      hold_action: "Действие при удержании",
+      double_tap_action: "Действие при двойном нажатии",
     },
     badge: {
       info: {
@@ -292,6 +300,116 @@ function tempColor(celsius) {
   return `rgb(${stops[stops.length - 1][1].join(",")})`;
 }
 
+
+// ---------------------------------------------------------------- actions
+// Tap / hold / double tap, executed by Home Assistant itself through the
+// `hass-action` event (navigate, url, more-info, perform-action, assist…).
+const ACTION_KEYS = ["tap_action", "hold_action", "double_tap_action"];
+const HOLD_MS = 500;
+const DOUBLE_TAP_MS = 250;
+const MOVE_TOLERANCE_PX = 10;
+
+function interactionsSchema(labels, tapDefault) {
+  return {
+    name: "interactions",
+    type: "expandable",
+    flatten: true,
+    title: labels.interactions,
+    schema: ACTION_KEYS.map((key) => ({
+      name: key,
+      selector: { ui_action: { default_action: key === "tap_action" ? tapDefault : "none" } },
+    })),
+  };
+}
+
+function hasAction(config, key) {
+  const action = config?.[key]?.action;
+  return Boolean(action) && action !== "none";
+}
+
+function fireAction(node, config, action) {
+  const event = new Event("hass-action", { bubbles: true, composed: true });
+  event.detail = {
+    config: {
+      entity: config.entity,
+      tap_action: config.tap_action,
+      hold_action: config.hold_action,
+      double_tap_action: config.double_tap_action,
+    },
+    action,
+  };
+  node.dispatchEvent(event);
+}
+
+// Listens on `target`, reads the current config through `getConfig` (it can change).
+function bindActions(target, getConfig, host) {
+  let start = null;
+  let holdTimer = null;
+  let held = false;
+  let tapTimer = null;
+  const cancelHold = () => {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+  };
+  target.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    start = { x: e.clientX, y: e.clientY };
+    held = false;
+    cancelHold();
+    if (hasAction(getConfig(), "hold_action")) {
+      holdTimer = setTimeout(() => {
+        held = true;
+        fireAction(host, getConfig(), "hold");
+      }, HOLD_MS);
+    }
+  });
+  target.addEventListener("pointermove", (e) => {
+    // A swipe (scrolling the hourly strip or the page) is not a tap.
+    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > MOVE_TOLERANCE_PX) {
+      start = null;
+      cancelHold();
+    }
+  });
+  const abort = () => {
+    start = null;
+    cancelHold();
+  };
+  target.addEventListener("pointercancel", abort);
+  target.addEventListener("pointerleave", abort);
+  target.addEventListener("pointerup", () => {
+    cancelHold();
+    if (!start || held) {
+      start = null;
+      return;
+    }
+    start = null;
+    const config = getConfig();
+    if (hasAction(config, "double_tap_action")) {
+      if (tapTimer) {
+        clearTimeout(tapTimer);
+        tapTimer = null;
+        fireAction(host, config, "double_tap");
+      } else {
+        tapTimer = setTimeout(() => {
+          tapTimer = null;
+          if (hasAction(getConfig(), "tap_action")) fireAction(host, getConfig(), "tap");
+        }, DOUBLE_TAP_MS);
+      }
+    } else if (hasAction(config, "tap_action")) {
+      fireAction(host, config, "tap");
+    }
+  });
+  target.addEventListener("contextmenu", (e) => {
+    if (hasAction(getConfig(), "hold_action")) e.preventDefault();
+  });
+  target.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && hasAction(getConfig(), "tap_action")) {
+      e.preventDefault();
+      fireAction(host, getConfig(), "tap");
+    }
+  });
+}
+
 const STYLE = `
   :host { display: block; }
   ha-card {
@@ -302,6 +420,9 @@ const STYLE = `
     -webkit-font-smoothing: antialiased;
   }
   .sky { position: absolute; inset: 0; z-index: -1; transition: background 1.2s ease; }
+  ha-card.clickable { cursor: pointer; transition: transform .15s ease; -webkit-tap-highlight-color: transparent; }
+  ha-card.clickable:active { transform: scale(.992); }
+  ha-card:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
   .sky > * { position: absolute; pointer-events: none; }
   canvas { inset: 0; width: 100%; height: 100%; }
   .glow {
@@ -428,6 +549,7 @@ class LocalWeatherCard extends HTMLElement {
             { name: "show_details", selector: { boolean: {} } },
           ],
         },
+        interactionsSchema(labels, "none"),
       ],
       computeLabel: (schema) => labels[schema.name],
     };
@@ -448,7 +570,22 @@ class LocalWeatherCard extends HTMLElement {
       this._resubscribe();
     }
     this._lastKey = null;
+    this._syncInteractive();
     this._update();
+  }
+
+  // The card is clickable only when an action is configured.
+  _syncInteractive() {
+    if (!this._el) return;
+    const interactive = ACTION_KEYS.some((key) => hasAction(this._config, key));
+    this._el.card.classList.toggle("clickable", interactive);
+    if (hasAction(this._config, "tap_action")) {
+      this._el.card.setAttribute("role", "button");
+      this._el.card.setAttribute("tabindex", "0");
+    } else {
+      this._el.card.removeAttribute("role");
+      this._el.card.removeAttribute("tabindex");
+    }
   }
 
   set hass(hass) {
@@ -552,6 +689,8 @@ class LocalWeatherCard extends HTMLElement {
       content: this.shadowRoot.querySelector(".content"),
     };
     this._ctx = this._el.canvas.getContext("2d");
+    bindActions(this._el.card, () => this._config || {}, this);
+    this._syncInteractive();
   }
 
   _isNight() {
@@ -1228,6 +1367,10 @@ const BADGE_STYLE = `
   }
   .badge.light { text-shadow: 0 1px 3px rgba(0, 0, 0, .45); }
   .badge.light .ico { background: rgba(30, 45, 60, .22); }
+  .badge { transition: background 1s ease, transform .15s ease; }
+  .badge:active { transform: scale(.96); }
+  .badge.inert { cursor: default; }
+  .badge.inert:active { transform: none; }
   .badge:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
   .fx { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
   .fx > * { position: absolute; }
@@ -1301,6 +1444,7 @@ class LocalWeatherBadge extends HTMLElement {
           ],
         },
         { name: "name", selector: { text: {} } },
+        interactionsSchema(t.editor, "more-info"),
       ],
       computeLabel: (schema) => t.editor[schema.name],
     };
@@ -1316,7 +1460,7 @@ class LocalWeatherBadge extends HTMLElement {
     if (!config || !config.entity) throw new Error("entity is required");
     if (config.info && !BADGE_INFO.includes(config.info)) throw new Error(`info must be one of ${BADGE_INFO.join(", ")}`);
     const old = this._config;
-    this._config = { info: "high_low", animated: true, show_name: false, ...config };
+    this._config = { info: "high_low", animated: true, show_name: false, tap_action: { action: "more-info" }, ...config };
     if (old && (old.entity !== this._config.entity || old.info !== this._config.info)) {
       this._forecast = { hourly: null, daily: null };
       this._unsubscribe();
@@ -1458,16 +1602,7 @@ class LocalWeatherBadge extends HTMLElement {
 
     if (!this.shadowRoot.querySelector(".badge")) {
       this.shadowRoot.innerHTML = `<style>${BADGE_STYLE}</style><div class="badge" role="button" tabindex="0"><div class="fx"></div><div class="ico"><ha-icon></ha-icon></div><div class="txt"></div></div>`;
-      const badge = this.shadowRoot.querySelector(".badge");
-      const open = () =>
-        this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: this._config.entity }, bubbles: true, composed: true }));
-      badge.addEventListener("click", open);
-      badge.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          open();
-        }
-      });
+      bindActions(this.shadowRoot.querySelector(".badge"), () => this._config || {}, this);
     }
     const badge = this.shadowRoot.querySelector(".badge");
     const txt = this.shadowRoot.querySelector(".txt");
@@ -1480,6 +1615,7 @@ class LocalWeatherBadge extends HTMLElement {
     const palette = SKIES[skyFor(condition)][night ? "night" : "day"];
     badge.style.background = `linear-gradient(135deg, ${palette[0]} 0%, ${palette[1]} 100%)`;
     badge.classList.toggle("static", this._config.animated === false);
+    badge.classList.toggle("inert", !ACTION_KEYS.some((key) => hasAction(this._config, key)));
     badge.classList.toggle("light", !night && ["snow", "fog", "cloudy"].includes(skyFor(condition)));
 
     const fxKey = `${condition}|${night}`;

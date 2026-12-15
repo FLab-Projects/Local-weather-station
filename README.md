@@ -137,6 +137,9 @@ hourly_count: 12       # 0 hides the hourly strip
 daily_count: 7         # 0 hides the daily list
 animated: true         # the living sky
 show_details: true     # detail tiles
+tap_action:            # optional: what a tap, hold or double tap does
+  action: navigate
+  navigation_path: /lovelace/weather
 ```
 
 The sky follows the weather and the time of day: sun glow, drifting clouds,
@@ -182,6 +185,23 @@ badges:
     show_name: false   # the station's name before the temperature
     animated: true
 ```
+
+**Interactions.** The card and the badge have the same *Interactions*
+section in their editors as Home Assistant's own cards: what a tap, a hold
+and a double tap do — open the weather details, go to another view, open a
+link, run an action or a script. For example, let the badge at the top of
+every view open a page with the big card:
+
+```yaml
+type: custom:local-weather-badge
+entity: weather.local_weather_station
+tap_action:
+  action: navigate
+  navigation_path: /lovelace/weather
+```
+
+By default a tap on the badge opens the weather details, and the card does
+nothing — so its hourly strip scrolls freely; a swipe never counts as a tap.
 
 <p align="center">
   <img src="images/badges-en.webp" alt="Weather badges in light and dark themes: sunny, partly cloudy at night, rain, snow, thunderstorm, fog" width="808">

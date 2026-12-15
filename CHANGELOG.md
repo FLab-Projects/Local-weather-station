@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- **Interactions** for the card and the badge — the same section as in Home
+  Assistant's own card editors: tap, hold and double-tap actions (open the
+  weather details, go to another view, open a link, run an action or a
+  script, Assist). For example, a badge at the top of every view can open a
+  page with the big card. Swipes never count as taps, so the hourly strip
+  still scrolls; Enter and Space work from the keyboard. By default the
+  badge opens the weather details and the card does nothing, as before.
+
 ## 0.4.0
 
 - **Weather badge** `custom:local-weather-badge` for the badge row at the
