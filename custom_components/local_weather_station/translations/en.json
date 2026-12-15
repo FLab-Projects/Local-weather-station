@@ -1,0 +1,248 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Local weather station",
+        "description": "A fully local forecast built from your own weather station. Next you will pick its sensors: temperature, humidity and pressure are required, everything else is optional.",
+        "data": {
+          "name": "Name",
+          "filter_device_class": "Show only sensors with a matching device class"
+        },
+        "data_description": {
+          "name": "Shown as the device and weather entity name.",
+          "filter_device_class": "Recommended. Turn off if your sensors (e.g. MQTT or template) have no device class and don't appear in the lists."
+        }
+      },
+      "sources": {
+        "title": "Station sensors",
+        "description": "Units are converted automatically. Sensors need a `state_class` so Home Assistant keeps the long-term statistics the forecast learns from.",
+        "data": {
+          "temperature": "Temperature",
+          "humidity": "Humidity",
+          "pressure": "Pressure",
+          "temperature_daily_mean": "Daily mean temperature",
+          "pm1": "PM1.0",
+          "pm25": "PM2.5",
+          "pm10": "PM10",
+          "wind_speed": "Wind speed",
+          "wind_bearing": "Wind direction",
+          "precipitation": "Precipitation (rain gauge)"
+        },
+        "data_description": {
+          "temperature_daily_mean": "Optional. Makes the multi-day temperature anomaly more stable.",
+          "wind_bearing": "Optional. Degrees or compass points (N, NE…). Improves the Zambretti forecast.",
+          "precipitation": "Optional, but the most valuable addition: without it rain is estimated from humidity."
+        }
+      },
+      "settings": {
+        "title": "Station settings",
+        "description": "Everything is computed locally from your own data. The forecast improves as history accumulates and the station learns from its own errors.",
+        "data": {
+          "altitude": "Station altitude above sea level",
+          "pressure_is_sea_level": "Pressure sensor already reports sea-level pressure",
+          "history_days": "History depth used by the model"
+        },
+        "data_description": {
+          "altitude": "Needed to reduce station pressure to sea level, which the barometric forecast relies on.",
+          "pressure_is_sea_level": "Leave off for raw sensors like BME280/BMP280 — they report station pressure.",
+          "history_days": "Days of long-term statistics to learn from. More history means better climatology and analogs."
+        }
+      }
+    },
+    "error": {
+      "entity_not_found": "Entity not found",
+      "not_numeric": "This sensor does not report a number",
+      "invalid_unit": "Unsupported unit for this measurement",
+      "duplicate_entity": "The same sensor is selected twice"
+    },
+    "abort": {
+      "already_configured": "This station is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Station sensors and settings",
+        "description": "What would you like to change?",
+        "menu_options": {
+          "sources": "Change sensors",
+          "sources_all": "Change sensors (show all sensors)",
+          "settings": "Settings"
+        }
+      },
+      "sources": {
+        "title": "Station sensors",
+        "description": "Units are converted automatically. Sensors need a `state_class` so Home Assistant keeps the long-term statistics the forecast learns from.",
+        "data": {
+          "temperature": "Temperature",
+          "humidity": "Humidity",
+          "pressure": "Pressure",
+          "temperature_daily_mean": "Daily mean temperature",
+          "pm1": "PM1.0",
+          "pm25": "PM2.5",
+          "pm10": "PM10",
+          "wind_speed": "Wind speed",
+          "wind_bearing": "Wind direction",
+          "precipitation": "Precipitation (rain gauge)"
+        },
+        "data_description": {
+          "temperature_daily_mean": "Optional. Makes the multi-day temperature anomaly more stable.",
+          "wind_bearing": "Optional. Degrees or compass points (N, NE…). Improves the Zambretti forecast.",
+          "precipitation": "Optional, but the most valuable addition: without it rain is estimated from humidity."
+        }
+      },
+      "settings": {
+        "title": "Station settings",
+        "data": {
+          "altitude": "Station altitude above sea level",
+          "pressure_is_sea_level": "Pressure sensor already reports sea-level pressure",
+          "history_days": "History depth used by the model",
+          "self_correction": "Self-correction"
+        },
+        "data_description": {
+          "altitude": "Needed to reduce station pressure to sea level, which the barometric forecast relies on.",
+          "pressure_is_sea_level": "Leave off for raw sensors like BME280/BMP280 — they report station pressure.",
+          "history_days": "Days of long-term statistics to learn from. More history means better climatology and analogs.",
+          "self_correction": "Subtract the systematic error the station learned from comparing its past forecasts with reality."
+        }
+      }
+    },
+    "error": {
+      "entity_not_found": "Entity not found",
+      "not_numeric": "This sensor does not report a number",
+      "invalid_unit": "Unsupported unit for this measurement",
+      "duplicate_entity": "The same sensor is selected twice"
+    }
+  },
+  "issues": {
+    "no_state_class": {
+      "title": "{station}: sensors without long-term statistics",
+      "description": "Home Assistant keeps no long-term statistics for {entities} because they have no `state_class`. The local forecast cannot learn from their history.\n\nAdd `state_class: measurement` to these sensors (in ESPHome, MQTT discovery, a template sensor, or via *customize*). Statistics start building from the next full hour."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "dew_point": {
+        "name": "Dew point"
+      },
+      "apparent_temperature": {
+        "name": "Feels like"
+      },
+      "absolute_humidity": {
+        "name": "Absolute humidity"
+      },
+      "sea_level_pressure": {
+        "name": "Sea-level pressure"
+      },
+      "pressure_change_3h": {
+        "name": "Pressure change (3 h)"
+      },
+      "precipitation_chance": {
+        "name": "Precipitation chance (12 h)"
+      },
+      "forecast_confidence": {
+        "name": "Forecast confidence (24 h)"
+      },
+      "aqi_us": {
+        "name": "Air quality index (US)"
+      },
+      "pm25_forecast": {
+        "name": "PM2.5 forecast (24 h)"
+      },
+      "history_depth": {
+        "name": "History depth"
+      },
+      "temperature_error_24h": {
+        "name": "Temperature error (24 h)"
+      },
+      "humidity_error_24h": {
+        "name": "Humidity error (24 h)"
+      },
+      "pressure_error_24h": {
+        "name": "Pressure error (24 h)"
+      },
+      "pressure_trend": {
+        "name": "Pressure trend",
+        "state": {
+          "falling_fast": "Falling fast",
+          "falling": "Falling",
+          "steady": "Steady",
+          "rising": "Rising",
+          "rising_fast": "Rising fast"
+        }
+      },
+      "zambretti": {
+        "name": "Barometric forecast",
+        "state": {
+          "settled_fine": "Settled fine",
+          "fine_weather": "Fine weather",
+          "becoming_fine": "Becoming fine",
+          "fine_becoming_less_settled": "Fine, becoming less settled",
+          "fine_possible_showers": "Fine, possible showers",
+          "fairly_fine_improving": "Fairly fine, improving",
+          "fairly_fine_showers_early": "Fairly fine, possible showers early",
+          "fairly_fine_showery_later": "Fairly fine, showery later",
+          "showery_early_improving": "Showery early, improving",
+          "changeable_mending": "Changeable, mending",
+          "fairly_fine_showers_likely": "Fairly fine, showers likely",
+          "unsettled_clearing_later": "Rather unsettled, clearing later",
+          "unsettled_probably_improving": "Unsettled, probably improving",
+          "showery_bright_intervals": "Showery, bright intervals",
+          "showery_becoming_less_settled": "Showery, becoming less settled",
+          "changeable_some_rain": "Changeable, some rain",
+          "unsettled_short_fine_intervals": "Unsettled, short fine intervals",
+          "unsettled_rain_later": "Unsettled, rain later",
+          "unsettled_some_rain": "Unsettled, some rain",
+          "mostly_very_unsettled": "Mostly very unsettled",
+          "occasional_rain_worsening": "Occasional rain, worsening",
+          "rain_at_times_very_unsettled": "Rain at times, very unsettled",
+          "rain_at_frequent_intervals": "Rain at frequent intervals",
+          "rain_very_unsettled": "Rain, very unsettled",
+          "stormy_may_improve": "Stormy, may improve",
+          "stormy_much_rain": "Stormy, much rain"
+        }
+      },
+      "aqi_eu": {
+        "name": "Air quality (EU)",
+        "state": {
+          "good": "Good",
+          "fair": "Fair",
+          "moderate": "Moderate",
+          "poor": "Poor",
+          "very_poor": "Very poor",
+          "extremely_poor": "Extremely poor"
+        }
+      },
+      "model_status": {
+        "name": "Model status",
+        "state": {
+          "building": "Building",
+          "no_statistics": "No statistics",
+          "learning": "Learning",
+          "ready": "Ready"
+        }
+      }
+    },
+    "number": {
+      "altitude": {
+        "name": "Altitude"
+      },
+      "history_days": {
+        "name": "History depth"
+      }
+    },
+    "switch": {
+      "self_correction": {
+        "name": "Self-correction"
+      }
+    },
+    "button": {
+      "rebuild_model": {
+        "name": "Rebuild model"
+      },
+      "reset_learning": {
+        "name": "Reset learning"
+      }
+    }
+  }
+}

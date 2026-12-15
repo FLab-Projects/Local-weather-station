@@ -1,0 +1,21 @@
+{
+  "domain": "local_weather_station",
+  "name": "Local Weather Station",
+  "after_dependencies": [
+    "frontend",
+    "http"
+  ],
+  "codeowners": [
+    "@FLab-Projects"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "recorder"
+  ],
+  "documentation": "https://github.com/FLab-Projects/local-weather-station",
+  "integration_type": "device",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/FLab-Projects/local-weather-station/issues",
+  "requirements": [],
+  "version": "0.2.0"
+}

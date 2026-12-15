@@ -1,0 +1,70 @@
+{
+  "entity": {
+    "sensor": {
+      "absolute_humidity": {
+        "default": "mdi:water"
+      },
+      "pressure_change_3h": {
+        "default": "mdi:gauge"
+      },
+      "pressure_trend": {
+        "default": "mdi:trending-neutral",
+        "state": {
+          "falling_fast": "mdi:arrow-down-bold",
+          "falling": "mdi:trending-down",
+          "steady": "mdi:trending-neutral",
+          "rising": "mdi:trending-up",
+          "rising_fast": "mdi:arrow-up-bold"
+        }
+      },
+      "zambretti": {
+        "default": "mdi:weather-partly-cloudy"
+      },
+      "precipitation_chance": {
+        "default": "mdi:weather-rainy"
+      },
+      "forecast_confidence": {
+        "default": "mdi:bullseye-arrow"
+      },
+      "aqi_eu": {
+        "default": "mdi:air-filter"
+      },
+      "model_status": {
+        "default": "mdi:brain"
+      },
+      "history_depth": {
+        "default": "mdi:database-clock"
+      },
+      "temperature_error_24h": {
+        "default": "mdi:thermometer-alert"
+      },
+      "humidity_error_24h": {
+        "default": "mdi:water-alert"
+      },
+      "pressure_error_24h": {
+        "default": "mdi:gauge-low"
+      }
+    },
+    "number": {
+      "altitude": {
+        "default": "mdi:image-filter-hdr"
+      },
+      "history_days": {
+        "default": "mdi:calendar-range"
+      }
+    },
+    "switch": {
+      "self_correction": {
+        "default": "mdi:school"
+      }
+    },
+    "button": {
+      "rebuild_model": {
+        "default": "mdi:database-refresh"
+      },
+      "reset_learning": {
+        "default": "mdi:restore"
+      }
+    }
+  }
+}
