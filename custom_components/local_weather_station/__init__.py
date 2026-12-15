@@ -1,6 +1,7 @@
 """Local Weather Station — a fully local forecast built from your own weather station.
 
-For ❤ by f1x6r
+With ❤️ by f1x6r
+SPDX-License-Identifier: BSD-3-Clause
 """
 
 from __future__ import annotations

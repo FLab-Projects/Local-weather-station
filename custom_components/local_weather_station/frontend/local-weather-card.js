@@ -5,10 +5,11 @@
  * Everything is drawn on the viewing device (phone, tablet, browser): Home Assistant
  * only serves this file once and pushes ordinary state updates.
  *
- * For ❤ by f1x6r
+ * With ❤️ by f1x6r
+ * SPDX-License-Identifier: BSD-3-Clause
  */
 
-const CARD_VERSION = "0.2.0";
+const CARD_VERSION = "0.3.0";
 
 const I18N = {
   en: {
@@ -367,6 +368,11 @@ class LocalWeatherCard extends HTMLElement {
     this._unsubs = [];
     this._visible = true;
     this._particles = [];
+    this._splashes = [];
+    this._panels = [];
+    this._caps = [];
+    this._prefill = 0;
+    this._prefillUntil = 0;
     this._scene = null;
     this._raf = null;
     this._lastFrame = 0;
@@ -582,6 +588,9 @@ class LocalWeatherCard extends HTMLElement {
     const condition = stateObj.state;
     this._applySky(condition, night);
     this._el.content.innerHTML = this._renderContent(stateObj, night);
+    this._measurePanels();
+    this._syncRunning();
+    if (!this._raf) this._drawFrame(performance.now(), 0);
   }
 
   _renderContent(stateObj, night) {
@@ -622,7 +631,7 @@ class LocalWeatherCard extends HTMLElement {
           `<div class="hour"><div class="t">${esc(fmt.format(d))}</div><ha-icon class="${!n && f.condition === "sunny" ? "sun-ico" : ""}" icon="${this._icon(f.condition, n)}"></ha-icon><div class="pop">${pop}</div><div class="v">${round(f.temperature)}°</div></div>`,
         );
       }
-      html += `<div class="panel"><div class="title"><ha-icon icon="mdi:clock-outline"></ha-icon>${esc(t.hourly)}</div><div class="hours">${items.join("")}</div></div>`;
+      html += `<div class="panel" data-k="hourly"><div class="title"><ha-icon icon="mdi:clock-outline"></ha-icon>${esc(t.hourly)}</div><div class="hours">${items.join("")}</div></div>`;
     }
 
     const dCount = Math.min(Number(this._config.daily_count) || 0, daily.length);
@@ -654,7 +663,7 @@ class LocalWeatherCard extends HTMLElement {
             <div class="hi">${round(d.temperature)}°</div>
           </div>`;
       });
-      html += `<div class="panel"><div class="title"><ha-icon icon="mdi:calendar-blank-outline"></ha-icon>${esc(t.daily)}</div>${rows.join("")}</div>`;
+      html += `<div class="panel" data-k="daily"><div class="title"><ha-icon icon="mdi:calendar-blank-outline"></ha-icon>${esc(t.daily)}</div>${rows.join("")}</div>`;
     }
 
     if (this._config.show_details) html += this._renderTiles(a, deg);
@@ -665,7 +674,7 @@ class LocalWeatherCard extends HTMLElement {
     const t = this._t;
     const tiles = [];
     const tile = (icon, title, body, sub = "", cls = "") =>
-      `<div class="panel tile ${cls}"><div class="title"><ha-icon icon="${icon}"></ha-icon>${esc(title)}</div>${body}${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
+      `<div class="panel tile ${cls}" data-k="${icon}"><div class="title"><ha-icon icon="${icon}"></ha-icon>${esc(title)}</div>${body}${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
 
     if (a.zambretti) {
       const key = `component.local_weather_station.entity.sensor.zambretti.state.${a.zambretti}`;
@@ -730,8 +739,14 @@ class LocalWeatherCard extends HTMLElement {
     const scene = sceneFor(condition, night);
     const sceneKey = JSON.stringify(scene);
     if (sceneKey === this._sceneKey) return;
+    const firstScene = !this._scene;
     this._sceneKey = sceneKey;
     this._scene = scene;
+    if (scene.snow && (firstScene || !this._animated())) {
+      // Opening the card mid-snowfall: the panels already carry some snow.
+      this._prefill = this._animated() ? 0.55 : 0.75;
+      this._prefillUntil = performance.now() + (this._animated() ? 5000 : Infinity);
+    }
     this._el.card.classList.toggle("dark-ui", scene.dark || night);
     this._el.card.classList.toggle("light-sky", !night && ["snow", "fog", "cloudy"].includes(skyFor(condition)));
     this._el.sky.classList.toggle("dark", scene.dark);
@@ -776,35 +791,231 @@ class LocalWeatherCard extends HTMLElement {
       this._el.canvas.width = w;
       this._el.canvas.height = h;
       this._dpr = dpr;
+      this._measurePanels();
       this._spawnParticles();
       this._drawFrame(performance.now(), 0);
     }
+  }
+
+  // ---------------------------------------------- panels: splashes and snow
+  // Top edges of the glass panels in canvas pixels. "Near" raindrops burst on them and
+  // "near" snowflakes settle on them, so the panels feel like objects standing in the weather.
+  _measurePanels() {
+    if (!this._el) return;
+    const dpr = this._dpr || Math.min(window.devicePixelRatio || 1, 1.5);
+    const card = this._el.card.getBoundingClientRect();
+    const panels = [];
+    for (const el of this._el.content.querySelectorAll(".panel")) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 40 || r.height < 10) continue;
+      const radius = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 16, r.width / 2);
+      panels.push({ key: el.dataset.k || String(panels.length), x: (r.left - card.left) * dpr, y: (r.top - card.top) * dpr, w: r.width * dpr, r: radius * dpr });
+    }
+    this._panels = panels;
+    this._syncCaps();
+  }
+
+  // Height of the panel's top outline at canvas x (follows the rounded corners).
+  _edgeY(p, x) {
+    const local = x - p.x;
+    const fromEdge = Math.min(local, p.w - local);
+    if (fromEdge >= p.r) return p.y;
+    const d = p.r - Math.max(0, fromEdge);
+    return p.y + p.r - Math.sqrt(Math.max(0, p.r * p.r - d * d));
+  }
+
+  _syncCaps() {
+    const dpr = this._dpr || 1;
+    const old = new Map((this._caps || []).map((cap) => [cap.key, cap]));
+    const now = performance.now();
+    this._caps = (this._panels || []).map((p, i) => {
+      const n = Math.max(2, Math.round(p.w / (3 * dpr)) + 1);
+      const prev = old.get(p.key);
+      const h = new Float32Array(n);
+      const max = new Float32Array(n);
+      const grow = new Float32Array(n);
+      for (let j = 0; j < n; j++) {
+        const u = j / (n - 1);
+        const fromEdge = Math.min(u, 1 - u) * p.w;
+        // Snow slides off the steep part of a rounded corner.
+        const k = Math.min(1, Math.max(0, (fromEdge / p.r - 0.25) / 0.75));
+        const taper = k * k * (3 - 2 * k);
+        const lumps = 0.78 + 0.22 * Math.sin(j * 0.41 + i * 1.7) * Math.sin(j * 0.13 + i * 0.6);
+        max[j] = 8 * dpr * taper * lumps;
+        grow[j] = 0.6 + 0.8 * (0.5 + 0.5 * Math.sin(j * 0.29 + i * 2.3));
+        if (prev && prev.h.length) {
+          const src = prev.h[Math.round(u * (prev.h.length - 1))];
+          h[j] = Math.min(max[j], src);
+        } else if (this._prefill && now < this._prefillUntil) {
+          // Panels that appear while the card is opening get the same "already snowed" look.
+          h[j] = max[j] * this._prefill * (0.85 + 0.1 * grow[j]);
+        }
+      }
+      return { key: p.key, h, max, grow, step: p.w / (n - 1) };
+    });
+  }
+
+  _capsActive() {
+    return (this._caps || []).some((cap) => cap.h.some((v) => v > 0.05));
+  }
+
+  _capIndexAt(p, x) {
+    const cap = this._caps?.find((c) => c.key === p.key);
+    if (!cap) return null;
+    return { cap, j: Math.min(cap.h.length - 1, Math.max(0, Math.round((x - p.x) / cap.step))) };
+  }
+
+  _surfaceY(p, x) {
+    const c = this._capIndexAt(p, x);
+    return this._edgeY(p, x) - (c ? c.cap.h[c.j] : 0);
+  }
+
+  _deposit(p, x, amount) {
+    const c = this._capIndexAt(p, x);
+    if (!c) return;
+    for (let d = -3; d <= 3; d++) {
+      const j = c.j + d;
+      if (j < 0 || j >= c.cap.h.length) continue;
+      c.cap.h[j] = Math.min(c.cap.max[j], c.cap.h[j] + amount * Math.exp(-(d * d) / 4));
+    }
+  }
+
+  // Pick a panel for a "near" particle to land on, weighted by panel width.
+  _aim(part, drift) {
+    const panels = this._panels || [];
+    if (!panels.length) {
+      part.target = null;
+      return;
+    }
+    const total = panels.reduce((sum, p) => sum + p.w, 0);
+    let pick = Math.random() * total;
+    let target = panels[0];
+    for (const p of panels) {
+      pick -= p.w;
+      if (pick <= 0) {
+        target = p;
+        break;
+      }
+    }
+    const landX = target.x + target.r * 0.4 + Math.random() * (target.w - target.r * 0.8);
+    part.target = target;
+    part.x = landX - drift * (target.y - part.y);
+  }
+
+  _splash(x, y) {
+    if (!this._splashes) this._splashes = [];
+    if (this._splashes.length > 160) return;
+    const dpr = this._dpr || 1;
+    const n = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      this._splashes.push({
+        x,
+        y: y - dpr,
+        y0: y,
+        vx: (Math.random() * 2 - 1) * 75 * dpr,
+        vy: -(60 + Math.random() * 120) * dpr,
+        r: (0.55 + Math.random() * 0.75) * dpr,
+        t: 0,
+        life: 0.3 + Math.random() * 0.25,
+      });
+    }
+    this._splashes.push({ ring: true, x, y, t: 0, life: 0.2 });
   }
 
   _spawnParticles() {
     const s = this._scene;
     const c = this._el?.canvas;
     if (!s || !c) return;
+    const dpr = this._dpr || 1;
     const w = c.width;
     const h = c.height;
-    const area = (w * h) / ((this._dpr || 1) ** 2);
+    const area = (w * h) / (dpr * dpr);
     const parts = [];
     const rand = Math.random;
     const nRain = Math.min(220, Math.round((area / 2600) * s.rain));
     for (let i = 0; i < nRain; i++) {
-      parts.push({ k: "r", x: rand() * w, y: rand() * h, v: (550 + rand() * 350) * (this._dpr || 1), l: (10 + rand() * 10) * (this._dpr || 1), a: 0.25 + rand() * 0.35 });
+      const near = rand() < 0.35;
+      const d = { k: "r", near, x: rand() * w, y: rand() * h, v: (near ? 750 : 550) * dpr + rand() * 300 * dpr, l: (near ? 15 : 10) * dpr + rand() * 8 * dpr, a: near ? 0.45 + rand() * 0.3 : 0.2 + rand() * 0.25 };
+      if (near) this._aim(d, 0.12);
+      parts.push(d);
     }
     const nSnow = Math.min(160, Math.round((area / 3200) * s.snow));
     for (let i = 0; i < nSnow; i++) {
-      parts.push({ k: "s", x: rand() * w, y: rand() * h, v: (25 + rand() * 45) * (this._dpr || 1), r: (1 + rand() * 2.2) * (this._dpr || 1), p: rand() * 6.28, a: 0.55 + rand() * 0.4 });
+      const near = rand() < 0.4;
+      const f = { k: "s", near, x: rand() * w, y: rand() * h, v: (25 + rand() * 45) * dpr, r: (near ? 1.8 + rand() * 1.6 : 0.9 + rand() * 1.4) * dpr, p: rand() * 6.28, a: near ? 0.8 + rand() * 0.2 : 0.45 + rand() * 0.35 };
+      if (near) this._aim(f, 0);
+      parts.push(f);
     }
     if (s.stars) {
       const nStars = Math.min(90, Math.round(area / 3500));
       for (let i = 0; i < nStars; i++) {
-        parts.push({ k: "*", x: rand() * w, y: rand() * h * 0.55, r: (0.5 + rand() * 1.1) * (this._dpr || 1), p: rand() * 6.28, f: 0.6 + rand() * 1.6 });
+        parts.push({ k: "*", x: rand() * w, y: rand() * h * 0.55, r: (0.5 + rand() * 1.1) * dpr, p: rand() * 6.28, f: 0.6 + rand() * 1.6 });
       }
     }
     this._particles = parts;
+  }
+
+  _updateCaps(dt) {
+    if (!this._caps || !dt) return;
+    const dpr = this._dpr || 1;
+    const snowing = this._scene?.snow || 0;
+    const raining = this._scene?.rain || 0;
+    for (const cap of this._caps) {
+      const h = cap.h;
+      for (let j = 0; j < h.length; j++) {
+        if (snowing) {
+          // Flakes we don't draw settle too, so caps build up in a few minutes.
+          h[j] = Math.min(cap.max[j], h[j] + 0.03 * dpr * snowing * cap.grow[j] * dt);
+        } else if (h[j] > 0) {
+          h[j] = Math.max(0, h[j] - (raining ? 0.3 : 0.12) * dpr * dt);
+        }
+      }
+      // Let steep steps slump so the cap stays soft and rounded.
+      for (let j = 0; j < h.length - 1; j++) {
+        const diff = h[j] - h[j + 1];
+        if (Math.abs(diff) > 1.1 * dpr) {
+          const move = diff * 0.2;
+          h[j] -= move;
+          h[j + 1] = Math.min(cap.max[j + 1], h[j + 1] + move);
+        }
+      }
+    }
+  }
+
+  _capPath(ctx, p, cap, dy) {
+    const n = cap.h.length;
+    const dpr = this._dpr || 1;
+    ctx.beginPath();
+    for (let j = 0; j < n; j++) {
+      const x = p.x + j * cap.step;
+      const y = this._edgeY(p, x) - cap.h[j] + dy;
+      if (j === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    for (let j = n - 1; j >= 0; j--) {
+      const x = p.x + j * cap.step;
+      ctx.lineTo(x, this._edgeY(p, x) + 0.8 * dpr + dy);
+    }
+    ctx.closePath();
+  }
+
+  _drawCaps(ctx) {
+    if (!this._caps) return;
+    const dpr = this._dpr || 1;
+    this._caps.forEach((cap, i) => {
+      const p = this._panels[i];
+      if (!p || !cap.h.some((v) => v > 0.15)) return;
+      // A soft contact shadow without shadowBlur (which is expensive on weak devices).
+      ctx.fillStyle = "rgba(0,0,0,0.13)";
+      this._capPath(ctx, p, cap, 0.9 * dpr);
+      ctx.fill();
+      const grad = ctx.createLinearGradient(0, p.y - 8 * dpr, 0, p.y + dpr);
+      grad.addColorStop(0, "rgba(255,255,255,0.98)");
+      grad.addColorStop(1, "rgba(218,231,246,0.96)");
+      ctx.fillStyle = grad;
+      this._capPath(ctx, p, cap, 0);
+      ctx.fill();
+    });
   }
 
   _drawFrame(now, dt) {
@@ -812,44 +1023,114 @@ class LocalWeatherCard extends HTMLElement {
     const c = this._el?.canvas;
     if (!ctx || !c) return;
     ctx.clearRect(0, 0, c.width, c.height);
+    const dpr = this._dpr || 1;
     const t = now / 1000;
+    if (!this._animated() && !this._scene?.snow && this._caps) {
+      this._caps.forEach((cap) => cap.h.fill(0));
+    }
+    this._updateCaps(dt);
+
+    for (const p of this._particles) {
+      if (p.k !== "*") continue;
+      const alpha = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * p.f + p.p));
+      ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, 6.283);
+      ctx.fill();
+    }
+
+    this._drawCaps(ctx);
+
     for (const p of this._particles) {
       if (p.k === "r") {
+        const tipBefore = p.y + p.l;
         p.y += p.v * dt;
         p.x += p.v * dt * 0.12;
+        const tip = p.y + p.l;
+        const tx = p.x + p.l * 0.12;
+        const target = p.near ? p.target : null;
+        if (target && dt && tx > target.x && tx < target.x + target.w) {
+          const surface = this._surfaceY(target, tx);
+          if (tipBefore <= surface && tip >= surface) {
+            this._splash(tx, surface);
+            p.y = -p.l - Math.random() * c.height * 0.3;
+            this._aim(p, 0.12);
+            continue;
+          }
+        }
         if (p.y > c.height) {
           p.y = -p.l;
           p.x = Math.random() * c.width;
+          if (p.near) this._aim(p, 0.12);
         }
         ctx.strokeStyle = `rgba(210,230,255,${p.a})`;
-        ctx.lineWidth = 1.1 * (this._dpr || 1);
+        ctx.lineWidth = (p.near ? 1.4 : 1) * dpr;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x + p.l * 0.12, p.y + p.l);
+        ctx.lineTo(tx, tip);
         ctx.stroke();
       } else if (p.k === "s") {
+        const bottomBefore = p.y + p.r;
         p.y += p.v * dt;
-        p.x += Math.sin(t * 0.9 + p.p) * 18 * dt * (this._dpr || 1);
+        p.x += Math.sin(t * 0.9 + p.p) * 18 * dt * dpr;
+        const target = p.near ? p.target : null;
+        if (target && dt && p.x > target.x && p.x < target.x + target.w) {
+          const surface = this._surfaceY(target, p.x);
+          if (bottomBefore <= surface && p.y + p.r >= surface) {
+            this._deposit(target, p.x, 0.35 * p.r);
+            p.y = -p.r - Math.random() * c.height * 0.3;
+            this._aim(p, 0);
+            continue;
+          }
+        }
         if (p.y > c.height) {
           p.y = -p.r;
           p.x = Math.random() * c.width;
+          if (p.near) this._aim(p, 0);
         }
         ctx.fillStyle = `rgba(255,255,255,${p.a})`;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, 6.283);
         ctx.fill();
-      } else {
-        const alpha = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(t * p.f + p.p));
-        ctx.fillStyle = `rgba(255,255,255,${alpha})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, 6.283);
-        ctx.fill();
       }
+    }
+
+    if (this._splashes?.length) {
+      const gravity = 900 * dpr;
+      this._splashes = this._splashes.filter((s) => {
+        s.t += dt;
+        if (s.t > s.life) return false;
+        const fade = 1 - s.t / s.life;
+        if (s.ring) {
+          const rx = (2.5 + 6 * (s.t / s.life)) * dpr;
+          ctx.strokeStyle = `rgba(225,238,255,${0.55 * fade})`;
+          ctx.lineWidth = 0.8 * dpr;
+          ctx.beginPath();
+          ctx.ellipse(s.x, s.y - 0.4 * dpr, rx, 0.9 * dpr, 0, Math.PI, 2 * Math.PI);
+          ctx.stroke();
+          return true;
+        }
+        s.vy += gravity * dt;
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        if (s.y > s.y0) return false;
+        ctx.fillStyle = `rgba(225,238,255,${0.85 * fade})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, 6.283);
+        ctx.fill();
+        return true;
+      });
     }
   }
 
   _running() {
-    return this._animated() && this._visible && !document.hidden && this.isConnected && this._particles.length > 0;
+    return (
+      this._animated() &&
+      this._visible &&
+      !document.hidden &&
+      this.isConnected &&
+      (this._particles.length > 0 || this._capsActive())
+    );
   }
 
   _syncRunning() {
@@ -910,7 +1191,7 @@ if (!customElements.get("local-weather-card")) {
     name: "Local Weather Card",
     description: "Animated weather card with a living sky: drifting clouds, rain, snow, fog and lightning.",
     preview: true,
-    documentationURL: "https://github.com/FLab-Projects/local-weather-station",
+    documentationURL: "https://github.com/FLab-Projects/Local-weather-station",
   });
   console.info(`%c LOCAL-WEATHER-CARD %c ${CARD_VERSION} `, "background:#2b6fd6;color:#fff;border-radius:3px 0 0 3px", "background:#62b4f0;color:#000;border-radius:0 3px 3px 0");
 }

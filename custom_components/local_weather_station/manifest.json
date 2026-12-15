@@ -12,10 +12,10 @@
   "dependencies": [
     "recorder"
   ],
-  "documentation": "https://github.com/FLab-Projects/local-weather-station",
+  "documentation": "https://github.com/FLab-Projects/Local-weather-station",
   "integration_type": "device",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/FLab-Projects/local-weather-station/issues",
+  "issue_tracker": "https://github.com/FLab-Projects/Local-weather-station/issues",
   "requirements": [],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

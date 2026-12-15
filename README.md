@@ -1,8 +1,12 @@
 # Local Weather Station
 
+<img src="custom_components/local_weather_station/brand/icon.png" alt="" width="96" align="right">
+
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
-[![Validate](https://github.com/FLab-Projects/local-weather-station/actions/workflows/validate.yml/badge.svg)](https://github.com/FLab-Projects/local-weather-station/actions/workflows/validate.yml)
-[![Tests](https://github.com/FLab-Projects/local-weather-station/actions/workflows/tests.yml/badge.svg)](https://github.com/FLab-Projects/local-weather-station/actions/workflows/tests.yml)
+[![Validate](https://github.com/FLab-Projects/Local-weather-station/actions/workflows/validate.yml/badge.svg)](https://github.com/FLab-Projects/Local-weather-station/actions/workflows/validate.yml)
+[![Tests](https://github.com/FLab-Projects/Local-weather-station/actions/workflows/tests.yml/badge.svg)](https://github.com/FLab-Projects/Local-weather-station/actions/workflows/tests.yml)
+
+[![License: BSD-3-Clause](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE.md)
 
 **English** · [Русский](README.ru.md)
 
@@ -43,7 +47,7 @@ Any sensors work: ESPHome, Zigbee, MQTT, template sensors, other integrations. U
 
 ## Installation
 
-**HACS (recommended):** HACS → ⋮ → *Custom repositories* → add `https://github.com/FLab-Projects/local-weather-station` as *Integration* → install **Local Weather Station** → restart Home Assistant.
+**HACS (recommended):** HACS → ⋮ → *Custom repositories* → add `https://github.com/FLab-Projects/Local-weather-station` as *Integration* → install **Local Weather Station** → restart Home Assistant.
 
 **Manual:** copy `custom_components/local_weather_station` into your `config/custom_components/` and restart Home Assistant.
 
@@ -85,6 +89,8 @@ You can add several stations. To change sensors or settings later, open *Configu
 
 The card is bundled with the integration and **loads automatically**, so you don't need to add a dashboard resource. Open a dashboard → *Add card* → search for **Local Weather Card**. It has a visual editor.
 
+Raindrops burst against the top edges of the glass panels, and snow slowly piles up on them in soft caps that melt away once the snow stops.
+
 It works with **any** `weather` entity. With this integration you also get the barometer, pressure-trend, air-quality and confidence tiles.
 
 ```yaml
@@ -117,6 +123,10 @@ pytest
 
 Translations live in `custom_components/local_weather_station/translations/` (English and Russian). Pull requests with new languages are welcome.
 
+## License
+
+[BSD 3-Clause](LICENSE.md). You may use, modify and share Local Weather Station freely, including in other projects, as long as you keep the copyright notice and the license text. You may not use the author's name to promote derived products without permission. The software is provided as is, without warranty.
+
 ---
 
-For ❤ by f1x6r
+With ❤️ by f1x6r

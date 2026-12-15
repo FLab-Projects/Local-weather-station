@@ -50,7 +50,7 @@ PRESSURE_BUFFER_HOURS: Final = 13
 
 STORAGE_VERSION: Final = 1
 
-DOCS_URL: Final = "https://github.com/FLab-Projects/local-weather-station"
+DOCS_URL: Final = "https://github.com/FLab-Projects/Local-weather-station"
 
-VERSION: Final = "0.2.0"
+VERSION: Final = "0.3.0"
 CARD_URL: Final = "/local_weather_station/local-weather-card.js"
