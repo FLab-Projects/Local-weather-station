@@ -90,6 +90,7 @@ const T = {
     delta: { up: "rising", down: "falling", flat: "steady" },
     aqi: { good: "Good", fair: "Fair", moderate: "Moderate", poor: "Poor", very_poor: "Very poor", extremely_poor: "Extremely poor" },
     model: {
+      ahead24: "for the next 24 hours",
       status: "Model",
       states: { building: "building", no_statistics: "no statistics yet", learning: "learning", ready: "ready" },
       history: "History",
@@ -194,6 +195,7 @@ const T = {
     delta: { up: "растёт", down: "падает", flat: "почти не меняется" },
     aqi: { good: "Хорошее", fair: "Удовлетворительное", moderate: "Умеренное", poor: "Плохое", very_poor: "Очень плохое", extremely_poor: "Крайне плохое" },
     model: {
+      ahead24: "на ближайшие 24 часа",
       status: "Модель",
       states: { building: "собирается", no_statistics: "статистики пока нет", learning: "обучается", ready: "готова" },
       history: "История",
@@ -349,28 +351,47 @@ const SHEET_STYLE = `
   :host { position: fixed; inset: 0; z-index: 10; display: none; ${FONT} color: #fff; }
   :host([open]) { display: block; }
   .backdrop { position: absolute; inset: 0; background: rgba(5, 12, 24, .45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade .2s ease; }
+  /* One size for every tab: the header stays put, only the body scrolls. */
   .sheet {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    width: min(760px, calc(100vw - 32px)); max-height: min(900px, calc(100vh - 48px)); overflow-y: auto;
-    border-radius: 24px; background: linear-gradient(180deg, rgba(28, 46, 74, .96), rgba(18, 30, 50, .97));
+    width: min(760px, calc(100vw - 32px)); height: min(860px, calc(100vh - 48px));
+    display: flex; flex-direction: column; overflow: hidden;
+    border-radius: 24px; background: linear-gradient(180deg, rgba(28, 46, 74, .97), rgba(18, 30, 50, .98));
     box-shadow: 0 24px 64px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08);
-    padding: 18px 20px 24px; animation: pop .24s cubic-bezier(.2, .9, .3, 1.2); overscroll-behavior: contain;
+    animation: pop .24s cubic-bezier(.2, .9, .3, 1.2);
   }
-  @media (max-width: 600px) {
-    .sheet { left: 0; right: 0; bottom: 0; top: auto; transform: none; width: auto; max-height: 92vh;
-      border-radius: 24px 24px 0 0; padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); animation: up .28s cubic-bezier(.2, .9, .3, 1); }
-    .sheet::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.3); margin: 0 auto 10px; }
+  .head { flex: none; padding: 18px 20px 12px; }
+  .grab { display: none; }
+  .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 24px; -webkit-overflow-scrolling: touch; }
+
+  /* Phones (and short landscape screens): a sheet from the bottom that stops
+     below the status bar, the same height for every tab; close it with the
+     cross or by pulling it down. */
+  @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+    .sheet {
+      --top: calc(max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) + 12px);
+      left: 0; right: 0; bottom: 0; top: var(--top); transform: none; width: auto; height: auto;
+      border-radius: 24px 24px 0 0; animation: up .3s cubic-bezier(.2, .9, .3, 1);
+      will-change: transform;
+    }
+    .head { padding: 8px 16px 10px; touch-action: none; }
+    .grab { display: block; width: 40px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.35); margin: 0 auto 10px; }
+    .body { padding: 0 16px calc(24px + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))); }
+    .metrics { margin-left: -16px; margin-right: -16px; padding: 0 16px; }
+    header .title { font-size: var(--ha-font-size-xl, 20px); }
+    .close { width: 40px; height: 40px; }
+    .close::after { content: ""; position: absolute; inset: -6px; }
   }
   @keyframes fade { from { opacity: 0; } }
   @keyframes pop { from { opacity: 0; transform: translate(-50%, -46%) scale(.97); } }
-  @keyframes up { from { transform: translateY(40%); opacity: .4; } }
+  @keyframes up { from { transform: translateY(100%); } }
   @media (prefers-reduced-motion: reduce) { .sheet, .backdrop { animation: none; } }
 
-  header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  header { display: flex; align-items: center; gap: 10px; }
   header .title { flex: 1; display: flex; align-items: center; gap: 10px; font-size: var(--ha-font-size-2xl, 24px); font-weight: var(--ha-font-weight-bold, 700); }
   header .title ha-icon { --mdc-icon-size: 26px; opacity: .9; }
   button { ${FONT} cursor: pointer; color: inherit; border: none; background: none; -webkit-tap-highlight-color: transparent; }
-  .close { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.12); display: grid; place-items: center; }
+  .close { position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.12); display: grid; place-items: center; }
   .close:hover { background: rgba(255,255,255,.2); }
   .close ha-icon { --mdc-icon-size: 20px; }
   button:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
@@ -488,6 +509,107 @@ class LocalWeatherDetailSheet extends HTMLElement {
     this.setAttribute("open", "");
     this._render(false, true);
     requestAnimationFrame(() => this.shadowRoot.querySelector(".close")?.focus());
+  }
+
+  _sheetMode() {
+    return window.matchMedia?.("(max-width: 600px), (max-height: 500px) and (pointer: coarse)").matches;
+  }
+
+  // Pull the sheet down to close it: from the header at any time, from the
+  // content when it is scrolled to the top. The first few pixels decide the
+  // direction: sideways swipes (days, chips, scrubbing the chart) are left alone.
+  _bindSwipe(sheet, backdrop) {
+    let drag = null;
+    const reset = (animate) => {
+      sheet.style.transition = animate ? "transform .28s cubic-bezier(.2, .9, .3, 1)" : "none";
+      sheet.style.transform = "";
+      backdrop.style.transition = animate ? "opacity .28s ease" : "none";
+      backdrop.style.opacity = "";
+    };
+    sheet.addEventListener(
+      "touchstart",
+      (e) => {
+        drag = null;
+        if (!this._sheetMode() || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        const body = sheet.querySelector(".body");
+        drag = {
+          x: touch.clientX,
+          y: touch.clientY,
+          fromHead: Boolean(e.target.closest?.(".head")),
+          atTop: !body || body.scrollTop <= 0,
+          axis: null,
+          dy: 0,
+          lastY: touch.clientY,
+          lastT: e.timeStamp,
+          speed: 0,
+        };
+      },
+      { passive: true },
+    );
+    sheet.addEventListener(
+      "touchmove",
+      (e) => {
+        if (!drag) return;
+        const touch = e.touches[0];
+        const dx = touch.clientX - drag.x;
+        const dy = touch.clientY - drag.y;
+        if (!drag.axis) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          drag.axis = Math.abs(dy) > Math.abs(dx) ? "y" : "x";
+          if (drag.axis !== "y" || dy < 0 || !(drag.fromHead || drag.atTop)) {
+            drag = null;
+            return;
+          }
+        }
+        e.preventDefault();
+        if (!drag.started) {
+          drag.started = true;
+          for (const el of sheet.querySelectorAll(".scrub, .tip")) el.style.display = "none";
+        }
+        const dt = Math.max(1, e.timeStamp - drag.lastT);
+        drag.speed = (touch.clientY - drag.lastY) / dt;
+        drag.lastY = touch.clientY;
+        drag.lastT = e.timeStamp;
+        drag.dy = Math.max(0, dy);
+        sheet.style.transition = "none";
+        sheet.style.transform = `translateY(${drag.dy}px)`;
+        backdrop.style.transition = "none";
+        backdrop.style.opacity = String(Math.max(0.25, 1 - drag.dy / (sheet.offsetHeight || 600)));
+      },
+      { passive: false },
+    );
+    const end = () => {
+      if (!drag?.axis) {
+        drag = null;
+        return;
+      }
+      const { dy, speed } = drag;
+      drag = null;
+      // far enough, or a quick flick down
+      if (dy > Math.min(140, sheet.offsetHeight * 0.25) || (speed > 0.5 && dy > 24)) this._dismiss();
+      else reset(true);
+    };
+    sheet.addEventListener("touchend", end);
+    sheet.addEventListener("touchcancel", end);
+    this._resetSwipe = reset;
+  }
+
+  // Slide the sheet away, then close.
+  _dismiss() {
+    const sheet = this.shadowRoot.querySelector(".sheet");
+    const backdrop = this.shadowRoot.querySelector(".backdrop");
+    if (!sheet || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      this.close();
+      return;
+    }
+    sheet.style.transition = "transform .22s cubic-bezier(.4, 0, 1, 1)";
+    sheet.style.transform = "translateY(100%)";
+    if (backdrop) {
+      backdrop.style.transition = "opacity .22s ease";
+      backdrop.style.opacity = "0";
+    }
+    setTimeout(() => this.close(), 220);
   }
 
   // Home Assistant hands the panel a new `hass` on every state change in the
@@ -638,7 +760,7 @@ class LocalWeatherDetailSheet extends HTMLElement {
   _render(keepScroll = false, revealChip = false) {
     this._chartGeom = null;
     this._lastDataKey = this._dataKey();
-    const sheetScroll = this.shadowRoot.querySelector(".sheet")?.scrollTop || 0;
+    const sheetScroll = this.shadowRoot.querySelector(".body")?.scrollTop || 0;
     const chipsScroll = this.shadowRoot.querySelector(".metrics")?.scrollLeft || 0;
     const t = this._t;
     const days = this._days();
@@ -668,20 +790,29 @@ class LocalWeatherDetailSheet extends HTMLElement {
     if (!sheet) {
       // the frame is built once per opening; only its contents change later
       root.innerHTML = `<style>${SHEET_STYLE}</style><div class="backdrop"></div><div class="sheet" role="dialog" aria-modal="true"></div>`;
-      root.querySelector(".backdrop").addEventListener("click", () => this.close());
+      const backdrop = root.querySelector(".backdrop");
+      backdrop.addEventListener("click", () => this.close());
+      // the page behind must not scroll while the sheet is open
+      backdrop.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
       sheet = root.querySelector(".sheet");
+      this._bindSwipe(sheet, backdrop);
     }
     sheet.setAttribute("aria-label", t.metrics[metric]);
     sheet.innerHTML = `
+      <div class="head">
+        <div class="grab"></div>
         <header>
           <div class="title"><ha-icon icon="${METRIC_ICONS[metric]}"></ha-icon>${esc(t.metrics[metric])}</div>
           <button class="close" aria-label="${esc(t.close)}"><ha-icon icon="mdi:close"></ha-icon></button>
         </header>
+      </div>
+      <div class="body">
         ${metric === "confidence" || metric === "wind" ? "" : `<div class="days">${dayButtons}</div>`}
         <div class="metrics">${metricButtons}</div>
-        ${body}`;
+        ${body}
+      </div>`;
 
-    root.querySelector(".close").addEventListener("click", () => this.close());
+    root.querySelector(".close").addEventListener("click", () => (this._sheetMode() ? this._dismiss() : this.close()));
     root.querySelectorAll("[data-day]").forEach((b) =>
       b.addEventListener("click", () => {
         this._dayIndex = Number(b.dataset.day);
@@ -696,7 +827,7 @@ class LocalWeatherDetailSheet extends HTMLElement {
       }),
     );
     this._bindChart();
-    if (keepScroll) sheet.scrollTop = sheetScroll;
+    if (keepScroll) sheet.querySelector(".body").scrollTop = sheetScroll;
     const chips = root.querySelector(".metrics");
     chips.scrollLeft = chipsScroll;
     if (revealChip) {
@@ -899,7 +1030,7 @@ class LocalWeatherDetailSheet extends HTMLElement {
       )
       .join("");
     return `<div class="headline"><span class="big">${this._fmt(model.confidence_24h)}%</span></div>
-      <div class="dayname">${esc(this._t.metrics.confidence)} · 24 h</div>
+      <div class="dayname">${esc(this._t.model.ahead24)}</div>
       <section><div class="facts">${facts.map(([k, v]) => `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div></section>
       <section><h3>${esc(m.error)}</h3><div class="card">
         <table><thead><tr><th></th><th>${esc(t.metrics.temperature)}</th><th>${esc(t.metrics.humidity)}</th><th>${esc(t.metrics.pressure)}, ${esc(u.p)}</th></tr></thead>

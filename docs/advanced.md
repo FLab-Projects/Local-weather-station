@@ -351,9 +351,17 @@ the series: extremes and their time, the difference from the normal,
 the window where the chance of precipitation is ≥ 50 %, the average
 difference between "feels like" and the temperature, dew-point comfort
 bands (< 10, 10–16, 16–20, ≥ 20 °C). *Forecast quality* shows the `learning`
-table for 1 h, 6 h, 1, 3 and 7 days. The sheet is a dialog (`aria-modal`),
-closes on *Esc* or a tap outside, and skips its animations under *Reduce
-motion*.
+table for 1 h, 6 h, 1, 3 and 7 days. The sheet is a dialog (`aria-modal`)
+with a fixed header and a scrolling body, the same size for every metric.
+On phones (up to 600 px wide, or touch screens up to 500 px high) it is a
+bottom sheet whose top sits 12 px below the safe area
+(`env(safe-area-inset-top)` / `--safe-area-inset-top`), so the close button
+is never under the status bar. Pulling it down closes it — from the header
+at any time, from the content when it is scrolled to the top; the first
+8 px decide the direction, so sideways swipes on the days, the chips and
+the chart are left alone. A pull of a quarter of the sheet (at most 140 px)
+or a quick flick closes it, a shorter one springs back. It also closes on
+*Esc* or a tap outside, and skips its animations under *Reduce motion*.
 
 ## The weather badge
 

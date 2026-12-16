@@ -161,8 +161,13 @@ tile. A sheet opens with:
   <img src="images/app-phone-en.webp" alt="On a phone: the chance of precipitation by hour for tomorrow" width="230">
 </p>
 
-The app is available to every user (not only admins), follows the
-language and units of Home Assistant, and closes with *Esc*. Don't need
+On a phone the details slide up from the bottom, stop below the status
+bar and keep the same height for every metric; close them with **×** or
+pull them down. On a computer they open in the middle of the screen and
+close with **×**, *Esc* or a click outside.
+
+The app is available to every user (not only admins) and follows the
+language and units of Home Assistant. Don't need
 it? Hide it like any sidebar item: long-press the *Home Assistant* title
 at the top of the sidebar.
 

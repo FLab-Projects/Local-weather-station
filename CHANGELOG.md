@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.3
+
+- **The details sheet on phones** no longer slides under the status bar,
+  where the close button couldn't be reached. It now stops just below the
+  status bar (the phone's safe area), keeps the same height for every
+  metric — the header with **×** stays put, only the content scrolls — and
+  closes with **×** or by pulling it down: by the header at any time, by
+  the content when it is scrolled to the top. Sideways swipes on the days,
+  the metric chips and the chart don't close it. On a computer the sheet
+  also keeps one size for every metric.
+
 ## 0.6.2
 
 - **Clouds follow the chance of precipitation** for the next hours, in the
