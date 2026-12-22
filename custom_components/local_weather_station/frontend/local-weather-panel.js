@@ -362,26 +362,9 @@ const SHEET_STYLE = `
   }
   .head { flex: none; padding: 18px 20px 12px; }
   .grab { display: none; }
-  .body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 24px; -webkit-overflow-scrolling: touch; }
+  .body { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 24px; -webkit-overflow-scrolling: touch; }
+  .body > * { max-width: 100%; }
 
-  /* Phones (and short landscape screens): a sheet from the bottom that stops
-     below the status bar, the same height for every tab; close it with the
-     cross or by pulling it down. */
-  @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
-    .sheet {
-      --top: calc(max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) + 12px);
-      left: 0; right: 0; bottom: 0; top: var(--top); transform: none; width: auto; height: auto;
-      border-radius: 24px 24px 0 0; animation: up .3s cubic-bezier(.2, .9, .3, 1);
-      will-change: transform;
-    }
-    .head { padding: 8px 16px 10px; touch-action: none; }
-    .grab { display: block; width: 40px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.35); margin: 0 auto 10px; }
-    .body { padding: 0 16px calc(24px + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))); }
-    .metrics { margin-left: -16px; margin-right: -16px; padding: 0 16px; }
-    header .title { font-size: var(--ha-font-size-xl, 20px); }
-    .close { width: 40px; height: 40px; }
-    .close::after { content: ""; position: absolute; inset: -6px; }
-  }
   @keyframes fade { from { opacity: 0; } }
   @keyframes pop { from { opacity: 0; transform: translate(-50%, -46%) scale(.97); } }
   @keyframes up { from { transform: translateY(100%); } }
@@ -398,7 +381,9 @@ const SHEET_STYLE = `
 
   .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 14px; }
   .days button { display: grid; justify-items: center; gap: 4px; padding: 6px 0 8px; border-radius: 14px; }
-  .days .wd { font-size: var(--ha-font-size-s, 12px); font-weight: var(--ha-font-weight-medium, 500); opacity: .75; text-transform: uppercase; letter-spacing: .04em; }
+  .days .short { display: none; }
+  .days .today .wd { opacity: 1; color: #ffd27a; }
+  .days .wd { white-space: nowrap; font-size: var(--ha-font-size-s, 12px); font-weight: var(--ha-font-weight-medium, 500); opacity: .75; text-transform: uppercase; letter-spacing: .04em; }
   .days .dn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500); }
   .days button:hover .dn { background: rgba(255,255,255,.12); }
   .days button.sel .dn { background: #fff; color: #17304f; font-weight: var(--ha-font-weight-bold, 700); }
@@ -412,7 +397,7 @@ const SHEET_STYLE = `
   .metrics button.sel { background: #fff; color: #17304f; }
 
   .headline { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 2px; }
-  .headline .big { font-size: var(--ha-font-size-4xl, 32px); font-weight: var(--ha-font-weight-bold, 700); line-height: 1.1; }
+  .headline .big { font-size: var(--ha-font-size-4xl, 32px); font-weight: var(--ha-font-weight-bold, 700); line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
   .headline .big .lo { opacity: .6; }
   .headline .cond { display: inline-flex; align-items: center; gap: 6px; font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500); }
   .headline .cond ha-icon { --mdc-icon-size: 24px; }
@@ -439,11 +424,13 @@ const SHEET_STYLE = `
   .card p { margin: 0; }
   .card p + p { margin-top: 6px; }
   .about { font-size: var(--ha-font-size-m, 14px); opacity: .85; line-height: 1.5; }
-  .scale { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 10px; }
+  .scale { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; margin-top: 10px; }
   .scale div { height: 6px; border-radius: 3px; }
   .scale div.cur { outline: 2px solid #fff; outline-offset: 1px; }
-  .scale-labels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 4px; font-size: var(--ha-font-size-xs, 10px); opacity: .8; text-align: center; }
-  table { width: 100%; border-collapse: collapse; font-size: var(--ha-font-size-m, 14px); }
+  .scale-labels { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); overflow-wrap: anywhere; hyphens: auto; line-height: 1.2; gap: 3px; margin-top: 4px; font-size: var(--ha-font-size-xs, 10px); opacity: .8; text-align: center; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--ha-font-size-m, 14px); }
+  th:first-child, td:first-child { width: 26%; }
+  th { overflow-wrap: anywhere; hyphens: auto; vertical-align: bottom; }
   th, td { padding: 7px 6px; text-align: right; border-bottom: 1px solid rgba(255,255,255,.08); }
   th:first-child, td:first-child { text-align: left; }
   th { font-weight: var(--ha-font-weight-medium, 500); opacity: .75; font-size: var(--ha-font-size-s, 12px); }
@@ -453,6 +440,31 @@ const SHEET_STYLE = `
   .fact .k { font-size: var(--ha-font-size-s, 12px); opacity: .7; }
   .fact .v { font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500); margin-top: 2px; }
   .compass { width: 120px; height: 120px; margin: 6px auto 0; display: block; }
+  /* Phones (and short landscape screens): a sheet from the bottom that stops
+     below the status bar, the same height for every tab; close it with the
+     cross or by pulling it down. */
+  @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+    .sheet {
+      --top: calc(max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) + 12px);
+      left: 0; right: 0; bottom: 0; top: var(--top); transform: none; width: auto; height: auto;
+      border-radius: 24px 24px 0 0; animation: up .3s cubic-bezier(.2, .9, .3, 1);
+      will-change: transform;
+    }
+    .head { padding: 8px 16px 10px; touch-action: none; }
+    .grab { display: block; width: 40px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.35); margin: 0 auto 10px; }
+    .body { padding: 0 16px calc(24px + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))); }
+    .metrics { margin-left: -16px; margin-right: -16px; padding: 0 16px; }
+    header .title { font-size: var(--ha-font-size-xl, 20px); }
+    .close { width: 40px; height: 40px; }
+    .close::after { content: ""; position: absolute; inset: -6px; }
+    .headline .big.text { font-size: var(--ha-font-size-2xl, 24px); }
+    table { font-size: var(--ha-font-size-s, 12px); }
+    th, td { padding: 7px 4px; }
+  }
+  @media (max-width: 420px) {
+    .days .long { display: none; }
+    .days .short { display: inline; }
+  }
 `;
 
 const METRIC_ICONS = {
@@ -508,7 +520,9 @@ class LocalWeatherDetailSheet extends HTMLElement {
     }
     this.setAttribute("open", "");
     this._render(false, true);
-    requestAnimationFrame(() => this.shadowRoot.querySelector(".close")?.focus());
+    // keyboard users land on the close button; on a phone that would only
+    // draw a focus ring
+    if (!this._sheetMode()) requestAnimationFrame(() => this.shadowRoot.querySelector(".close")?.focus());
   }
 
   _sheetMode() {
@@ -771,9 +785,14 @@ class LocalWeatherDetailSheet extends HTMLElement {
     const dayButtons = days
       .map((d, i) => {
         const ms = d.f ? Date.parse(d.f.datetime) : Date.now();
-        const wd = d.key === today ? t.today : clock.weekday.format(new Date(ms));
-        return `<button class="${i === this._dayIndex ? "sel" : ""}" data-day="${i}" aria-pressed="${i === this._dayIndex}">
-          <span class="wd">${esc(wd)}</span><span class="dn">${esc(clock.dayNum.format(new Date(ms)))}</span></button>`;
+        const weekday = clock.weekday.format(new Date(ms));
+        const isToday = d.key === today;
+        // "Today" where it fits; on narrow phones today keeps its weekday, highlighted
+        const label = isToday
+          ? `<span class="wd long">${esc(t.today)}</span><span class="wd short">${esc(weekday)}</span>`
+          : `<span class="wd">${esc(weekday)}</span>`;
+        return `<button class="${[i === this._dayIndex ? "sel" : "", isToday ? "today" : ""].join(" ").trim()}" data-day="${i}" aria-pressed="${i === this._dayIndex}"${isToday ? ` aria-label="${esc(t.today)}"` : ""}>
+          ${label}<span class="dn">${esc(clock.dayNum.format(new Date(ms)))}</span></button>`;
       })
       .join("");
     const metricButtons = this._available()
@@ -798,6 +817,7 @@ class LocalWeatherDetailSheet extends HTMLElement {
       this._bindSwipe(sheet, backdrop);
     }
     sheet.setAttribute("aria-label", t.metrics[metric]);
+    sheet.setAttribute("lang", this._ctx.lang);
     sheet.innerHTML = `
       <div class="head">
         <div class="grab"></div>
@@ -861,7 +881,7 @@ class LocalWeatherDetailSheet extends HTMLElement {
       });
       const level = this._ctx.details?.air?.eu;
       const obs = (this._ctx.details?.observed || []).filter((o) => o.now).pop();
-      headline = `<div class="headline"><span class="big">${esc(level ? t.aqi[level] : "–")}</span></div>`;
+      headline = `<div class="headline"><span class="big text">${esc(level ? t.aqi[level] : "–")}</span></div>`;
       if (level) summary.push(t.s.airNow(t.aqi[level], isNum(obs?.pm25) ? `${this._fmt(obs.pm25)} µg/m³` : "", isNum(obs?.pm10) ? `${this._fmt(obs.pm10)} µg/m³` : ""));
       const future = air.pm25.filter((p) => !p.past);
       if (future.length) {
@@ -1197,6 +1217,10 @@ class LocalWeatherDetailSheet extends HTMLElement {
       tip.style.top = `${(chart.querySelector(".icons")?.offsetHeight || 0) - 4}px`;
       const unit = g.opts.unit || "";
       tip.textContent = `${clock.time.format(new Date(p.ms))} · ${this._fmt(p.v, g.opts.digits)}${unit}`;
+      // keep it inside the chart near the edges instead of sticking out
+      const half = tip.offsetWidth / 2;
+      const width = chart.clientWidth;
+      tip.style.left = `${Math.min(Math.max(px * scale, half), Math.max(half, width - half))}px`;
     };
     const hide = () => {
       this._focusHour = null;

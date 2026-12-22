@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.4
+
+- **Fixed**: the details sheet on phones could be scrolled sideways. The
+  value bubble above the chart stuck out past the right edge when you
+  slid to the end of the day; on narrow phones a long air-quality level
+  (Russian «Удовлетворительное») and the forecast-quality table were also
+  too wide. The bubble now stays inside the chart, long words and table
+  headers wrap, and the sheet is locked to the width of the screen.
+- **Fixed**: a few phone styles of the sheet were overridden by the desktop
+  ones — the metric chips stuck out by 4 px and the larger close button
+  never applied.
+- On narrow phones the day picker shows today's weekday, highlighted,
+  instead of a "Today" that collided with the next day; and opening the
+  sheet no longer draws a focus ring around the close button.
+
 ## 0.6.3
 
 - **The details sheet on phones** no longer slides under the status bar,
